@@ -30,7 +30,7 @@ Se guardan dentro de la carpeta de cada novela:
   style-guide.md      guía de estilo editable
   entities.json       registro de identidad
   batches/batch_NN.json  foto de cada lote
-  review-state.json   posición del bucle: tramo actual, candidatos pendientes, tramo pre-extraído
+  review-state.json   posición del bucle: tramo actual, fase, candidatos pendientes, tramo pre-extraído
   runs/NNNN.json      log de cada llamada: tramo, modelo, tokens, costo, finishReason, error
 ```
 
