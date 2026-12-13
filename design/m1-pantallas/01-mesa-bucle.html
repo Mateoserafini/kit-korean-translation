@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bucle, mesa de trabajo</title><style>
+:root{color-scheme:dark;--radius:.5rem;
+--background:oklch(0.141 0.005 285.823);--foreground:oklch(0.985 0 0);
+--card:oklch(0.21 0.006 285.885);--primary:oklch(0.92 0.004 286.32);--primary-foreground:oklch(0.21 0.006 285.885);
+--secondary:oklch(0.274 0.006 286.033);--muted:oklch(0.274 0.006 286.033);--muted-foreground:oklch(0.705 0.015 286.067);
+--accent:oklch(0.274 0.006 286.033);--destructive:oklch(0.704 0.191 22.216);--border:oklch(1 0 0 / 10%);
+--input:oklch(1 0 0 / 15%);--ring:oklch(0.552 0.016 285.938);
+--status-new:oklch(0.78 0.13 230);--status-match:oklch(0.80 0.14 155);--status-duplicate:oklch(0.82 0.14 75);--status-locked:oklch(0.75 0.10 300);
+--font-ui:ui-sans-serif,system-ui,"Segoe UI",sans-serif;--font-ko:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;--font-mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow-x:clip}
+body{background:var(--background);color:var(--foreground);font:14px/1.45 var(--font-ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.ko{font-family:var(--font-ko)}.mono{font-family:var(--font-mono)}
+.muted{color:var(--muted-foreground)}.small{font-size:12px}
+.btn{border:1px solid var(--input);background:var(--secondary);border-radius:calc(var(--radius) - 2px);padding:6px 12px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{background:var(--accent)}
+.btn.primary{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.btn.danger{color:var(--destructive)}
+kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--input);border-radius:4px;padding:0 5px;color:var(--muted-foreground)}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid currentColor}
+.s-new{color:var(--status-new)}.s-match{color:var(--status-match)}.s-dup{color:var(--status-duplicate)}.s-locked{color:var(--status-locked)}.s-pending{color:var(--muted-foreground)}
+.field{display:grid;gap:4px}.field label{font-size:12px;color:var(--muted-foreground)}
+.input{background:transparent;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);padding:6px 10px;width:100%}
+table{border-collapse:collapse;width:100%}th{font-weight:500;color:var(--muted-foreground);font-size:12px;text-align:left}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border)}
+tr.sel td{background:var(--muted)}
+h1{font-size:20px;font-weight:600}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);height:100vh}
+.side{border-right:1px solid var(--border);padding:16px 10px;display:flex;flex-direction:column;gap:2px}
+.side .novel{padding:6px 10px 14px}
+.side a{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:calc(var(--radius) - 2px);color:var(--muted-foreground);text-decoration:none}
+.side a:hover{background:var(--accent);color:var(--foreground)}
+.side a[aria-current]{background:var(--muted);color:var(--foreground)}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.head{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border)}
+.panes{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr) 320px;min-height:0}
+.pane{padding:16px;overflow:auto;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:12px}
+.cand{display:grid;gap:4px;padding:10px 12px;border-radius:var(--radius);border:1px solid transparent;cursor:pointer;text-align:left;background:none;width:100%}
+.cand:hover{background:var(--accent)}.cand[aria-selected=true]{background:var(--muted);border-color:var(--input)}
+.cand .row{display:flex;justify-content:space-between;align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.foot{display:flex;gap:16px;align-items:center;padding:10px 20px;border-top:1px solid var(--border);font-size:12px;white-space:nowrap}
+.foot .grow{flex:1;min-width:80px;height:4px;background:var(--muted);border-radius:2px;overflow:hidden}.foot .grow i{display:block;height:100%;width:33%;background:var(--primary)}
+.split{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.list{overflow:auto}.detail{border-left:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.tl{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px}
+.tl .dot{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;margin:4px auto 0}
+.tl .line{width:2px;background:var(--border);margin:0 auto}
+.search{display:flex;gap:8px;padding:12px 20px;border-bottom:1px solid var(--border)}
+</style></head><body><div class="app"><nav class="side" aria-label="Principal"><div class="novel"><p class="small muted">Novela</p><p><strong>Infinity Mage</strong></p><p class="small muted">1277 capítulos</p></div>
+<a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>Novelas</a><a href="#" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Bucle</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>Lotes</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M15 20a5 5 0 0 1 6-4"/></svg>Entidades</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>Guía de estilo</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Exportar</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes</a></nav><main class="main">
+<header class="head"><h1>Bucle de revisión</h1><div style="display:flex;gap:8px"><button class="btn">Pausar</button></div></header>
+<div class="panes">
+<section class="pane" aria-label="Candidatos del tramo"><h2>Candidatos <span class="muted small">caps. 56–60</span></h2>
+<div role="listbox" aria-label="Candidatos"><button class="cand" role="option" aria-selected="true">
+<span class="row"><span class="ko" style="font-size:16px">라이안</span><span class="badge s-dup">posible duplicado</span></span>
+<span class="small">Raian <span class="muted">personaje</span></span>
+<span class="ko small muted">“라이안은 검을 고쳐 쥐고 시로네 앞에 섰다.” <span class="mono">cap. 57</span></span></button><button class="cand" role="option" aria-selected="false">
+<span class="row"><span class="ko" style="font-size:16px">아마데우스</span><span class="badge s-new">nuevo</span></span>
+<span class="small">Amadeus <span class="muted">personaje</span></span>
+<span class="ko small muted">“아마데우스는 조용히 고개를 끄덕였다.” <span class="mono">cap. 56</span></span></button><button class="cand" role="option" aria-selected="false">
+<span class="row"><span class="ko" style="font-size:16px">포톤 캐논</span><span class="badge s-new">nuevo</span></span>
+<span class="small">Photon Cannon <span class="muted">habilidad</span></span>
+<span class="ko small muted">“빛이 모여들더니 포톤 캐논이 발사되었다.” <span class="mono">cap. 58</span></span></button><button class="cand" role="option" aria-selected="false">
+<span class="row"><span class="ko" style="font-size:16px">시로네</span><span class="badge s-match">coincidencia</span></span>
+<span class="small">Shirone <span class="muted">personaje</span></span>
+<span class="ko small muted">“시로네의 정신 영역이 넓게 퍼져 나갔다.” <span class="mono">cap. 56</span></span></button><button class="cand" role="option" aria-selected="false">
+<span class="row"><span class="ko" style="font-size:16px">에이미</span><span class="badge s-match">coincidencia</span></span>
+<span class="small">Amy <span class="muted">personaje</span></span>
+<span class="ko small muted">“에이미가 붉은 머리를 쓸어 넘겼다.” <span class="mono">cap. 59</span></span></button><button class="cand" role="option" aria-selected="false">
+<span class="row"><span class="ko" style="font-size:16px">마법사 협회</span><span class="badge s-new">nuevo</span></span>
+<span class="small">Asociación de Magos <span class="muted">lugar</span></span>
+<span class="ko small muted">“마법사 협회에서 보낸 서신이 도착했다.” <span class="mono">cap. 60</span></span></button></div></section>
+<section class="pane" aria-label="Editor"><h2>Editar candidato</h2>
+<p class="ko" style="font-size:28px">라이안</p><p class="ko muted">“라이안은 검을 고쳐 쥐고 시로네 앞에 섰다.” <span class="mono small">cap. 57</span></p>
+
+<div class="field"><label for="es">Nombre en español</label><input id="es" class="input" value="Raian"></div>
+<div class="field"><label for="full">Nombre completo</label><input id="full" class="input" value=""></div>
+<div class="field"><label for="type">Tipo</label><select id="type" class="input"><option>personaje</option><option>habilidad</option><option>lugar</option><option>término</option></select></div>
+<div class="field"><label for="role">Rol en este lote</label><textarea id="role" class="input" rows="3">Espadachín que desafía a Shirone en el patio de la escuela.</textarea></div><div class="acts">
+<button class="btn primary">Aprobar <kbd>A</kbd></button>
+<button class="btn">Editar <kbd>E</kbd></button>
+<button class="btn">Fusionar con Rian <kbd>M</kbd></button>
+<button class="btn danger">Descartar <kbd>D</kbd></button>
+<button class="btn">Siguiente <kbd>→</kbd></button></div></section>
+<aside class="pane" aria-label="Posible duplicado" style="border-right:0;background:var(--card)">
+<p class="small muted">Existente que se parece</p>
+<p class="ko" style="font-size:20px">리안</p>
+<p>Rian <span class="muted">Rian Ozent</span></p>
+<p class="small muted">Personaje, aprobada, visto en 39 capítulos desde el 21</p>
+<p class="small">Hijo de la casa Ozent; espadachín y amigo de Shirone.</p>
+<p class="small muted">Distancia de edición en hangul: 1</p></aside>
+</div>
+<footer class="foot">
+<span>Lote 3, tramo 2 de 5 (caps. 56–60)</span>
+<span class="muted">Candidatos revisados: 2 de 6</span>
+<span class="mono">31.420 tokens de entrada, 3.180 de salida</span>
+<span class="mono">USD 0,07 este tramo, USD 1,84 en total</span>
+<span class="s-match">Tramo 3 pre-extraído</span><span class="grow" role="progressbar" aria-valuenow="33" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso del lote"><i></i></span></footer>
+</main></div></body></html>

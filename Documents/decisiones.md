@@ -1,5 +1,15 @@
 # Decisiones
 
+## 2026-12-13: Sesión 1, módulo M1 (diseño)
+
+- **Formato:** se corrió `npm run format` sobre todo el repo (commit `fb1eacd`).
+- **hallmark** instalada en el proyecto (`.claude/skills/hallmark`, `skills-lock.json`), sin `-g` y sin `install-hook.mjs`. ESLint y Prettier ignoran `.claude/` y `design/`.
+- **shadcn/ui** configurado a mano (`components.json`, estilo new-york, base zinc, alias `@renderer/...`): el `init` interactivo no reconoce el layout de electron-vite. Se sumó `paths` al `tsconfig.json` raíz para que el CLI resuelva los alias. Componentes iniciales: `button`, `badge`, `input`, `table`.
+- **Tema:** tokens oscuros de shadcn en `src/renderer/src/styles.css` (solo oscuro, D10).
+- **Corrección:** el CLI de shadcn instaló el paquete npm `cn` y generó `import { cn } from 'cn'`; se quitó el paquete y los componentes importan `@renderer/lib/utils`.
+- **Maquetas** en `design/m1-pantallas/` con gentle-design, dos direcciones (en lugar de tres, para ahorrar tokens): **A, mesa de trabajo** (barra lateral con etiquetas, paneles múltiples) y **B, foco** (riel de íconos, un candidato por vez). Sistema sincronizado en `design/system.md` y `design/system.html`.
+- **Propuesta pendiente:** cuatro colores de estado (`--status-new`, `--status-match`, `--status-duplicate`, `--status-locked`), todavía fuera de `styles.css`.
+
 ## 2026-12-13: Sesión 0b, módulo M0 (base)
 
 - **Implementación por módulos (M0 a M7)**, cada uno aceptado por el usuario antes de seguir. Ver `pendientes.md`.

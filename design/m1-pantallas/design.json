@@ -1,0 +1,48 @@
+{
+  "title": "Pantallas M1: Bucle, Lotes y Entidades",
+  "brief": "Maquetas de Bucle, Lotes y Entidades según spec.md §5, tema oscuro, tokens de shadcn/ui. Dos direcciones para elegir una.",
+  "artboards": [
+    {
+      "file": "01-mesa-bucle.html",
+      "title": "A · Bucle",
+      "tradeoff": "Dirección A, mesa de trabajo: barra lateral con etiquetas y varios paneles a la vista. Densa y rápida con teclado; exige pantalla ancha.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-mesa-lotes.html",
+      "title": "A · Lotes",
+      "tradeoff": "Dirección A, mesa de trabajo: barra lateral con etiquetas y varios paneles a la vista. Densa y rápida con teclado; exige pantalla ancha.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-mesa-entidades.html",
+      "title": "A · Entidades",
+      "tradeoff": "Dirección A, mesa de trabajo: barra lateral con etiquetas y varios paneles a la vista. Densa y rápida con teclado; exige pantalla ancha.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-foco-bucle.html",
+      "title": "B · Bucle",
+      "tradeoff": "Dirección B, foco: riel de íconos y un candidato por vez, comparado lado a lado. Más calma y legible; se ve menos contexto a la vez.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-foco-lotes.html",
+      "title": "B · Lotes",
+      "tradeoff": "Dirección B, foco: riel de íconos y un candidato por vez, comparado lado a lado. Más calma y legible; se ve menos contexto a la vez.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-foco-entidades.html",
+      "title": "B · Entidades",
+      "tradeoff": "Dirección B, foco: riel de íconos y un candidato por vez, comparado lado a lado. Más calma y legible; se ve menos contexto a la vez.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

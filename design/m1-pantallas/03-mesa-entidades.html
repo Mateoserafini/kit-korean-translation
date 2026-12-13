@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entidades, mesa de trabajo</title><style>
+:root{color-scheme:dark;--radius:.5rem;
+--background:oklch(0.141 0.005 285.823);--foreground:oklch(0.985 0 0);
+--card:oklch(0.21 0.006 285.885);--primary:oklch(0.92 0.004 286.32);--primary-foreground:oklch(0.21 0.006 285.885);
+--secondary:oklch(0.274 0.006 286.033);--muted:oklch(0.274 0.006 286.033);--muted-foreground:oklch(0.705 0.015 286.067);
+--accent:oklch(0.274 0.006 286.033);--destructive:oklch(0.704 0.191 22.216);--border:oklch(1 0 0 / 10%);
+--input:oklch(1 0 0 / 15%);--ring:oklch(0.552 0.016 285.938);
+--status-new:oklch(0.78 0.13 230);--status-match:oklch(0.80 0.14 155);--status-duplicate:oklch(0.82 0.14 75);--status-locked:oklch(0.75 0.10 300);
+--font-ui:ui-sans-serif,system-ui,"Segoe UI",sans-serif;--font-ko:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;--font-mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow-x:clip}
+body{background:var(--background);color:var(--foreground);font:14px/1.45 var(--font-ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.ko{font-family:var(--font-ko)}.mono{font-family:var(--font-mono)}
+.muted{color:var(--muted-foreground)}.small{font-size:12px}
+.btn{border:1px solid var(--input);background:var(--secondary);border-radius:calc(var(--radius) - 2px);padding:6px 12px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{background:var(--accent)}
+.btn.primary{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.btn.danger{color:var(--destructive)}
+kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--input);border-radius:4px;padding:0 5px;color:var(--muted-foreground)}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid currentColor}
+.s-new{color:var(--status-new)}.s-match{color:var(--status-match)}.s-dup{color:var(--status-duplicate)}.s-locked{color:var(--status-locked)}.s-pending{color:var(--muted-foreground)}
+.field{display:grid;gap:4px}.field label{font-size:12px;color:var(--muted-foreground)}
+.input{background:transparent;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);padding:6px 10px;width:100%}
+table{border-collapse:collapse;width:100%}th{font-weight:500;color:var(--muted-foreground);font-size:12px;text-align:left}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border)}
+tr.sel td{background:var(--muted)}
+h1{font-size:20px;font-weight:600}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);height:100vh}
+.side{border-right:1px solid var(--border);padding:16px 10px;display:flex;flex-direction:column;gap:2px}
+.side .novel{padding:6px 10px 14px}
+.side a{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:calc(var(--radius) - 2px);color:var(--muted-foreground);text-decoration:none}
+.side a:hover{background:var(--accent);color:var(--foreground)}
+.side a[aria-current]{background:var(--muted);color:var(--foreground)}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.head{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border)}
+.panes{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr) 320px;min-height:0}
+.pane{padding:16px;overflow:auto;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:12px}
+.cand{display:grid;gap:4px;padding:10px 12px;border-radius:var(--radius);border:1px solid transparent;cursor:pointer;text-align:left;background:none;width:100%}
+.cand:hover{background:var(--accent)}.cand[aria-selected=true]{background:var(--muted);border-color:var(--input)}
+.cand .row{display:flex;justify-content:space-between;align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.foot{display:flex;gap:16px;align-items:center;padding:10px 20px;border-top:1px solid var(--border);font-size:12px;white-space:nowrap}
+.foot .grow{flex:1;min-width:80px;height:4px;background:var(--muted);border-radius:2px;overflow:hidden}.foot .grow i{display:block;height:100%;width:33%;background:var(--primary)}
+.split{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.list{overflow:auto}.detail{border-left:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.tl{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px}
+.tl .dot{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;margin:4px auto 0}
+.tl .line{width:2px;background:var(--border);margin:0 auto}
+.search{display:flex;gap:8px;padding:12px 20px;border-bottom:1px solid var(--border)}
+</style></head><body><div class="app"><nav class="side" aria-label="Principal"><div class="novel"><p class="small muted">Novela</p><p><strong>Infinity Mage</strong></p><p class="small muted">1277 capítulos</p></div>
+<a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>Novelas</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Bucle</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>Lotes</a><a href="#" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M15 20a5 5 0 0 1 6-4"/></svg>Entidades</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>Guía de estilo</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Exportar</a><a href="#" ><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes</a></nav><main class="main">
+<header class="head"><h1>Entidades</h1><span class="muted small">214 entidades; 9 pendientes</span></header>
+<div class="search"><label class="sr" for="q" hidden>Buscar</label><input id="q" class="input" style="max-width:420px" placeholder="Buscar en hangul o en español"><select class="input" style="width:160px" aria-label="Tipo"><option>Todos los tipos</option></select><select class="input" style="width:160px" aria-label="Estado"><option>Todos los estados</option></select></div>
+<div class="split"><div class="list"><table><thead><tr><th>Hangul</th><th>Español</th><th>Tipo</th><th>Estado</th><th>Primer cap.</th><th>Capítulos</th></tr></thead><tbody><tr class="sel"><td class="ko">시로네</td><td>Shirone <span class="muted small">Shirone Arian</span></td><td class="small">personaje</td><td><span class="badge s-match">aprobada</span></td><td class="mono small">1</td><td class="mono small">71</td></tr><tr class=""><td class="ko">에이미</td><td>Amy <span class="muted small">Amy Karmis</span></td><td class="small">personaje</td><td><span class="badge s-match">aprobada</span></td><td class="mono small">18</td><td class="mono small">44</td></tr><tr class=""><td class="ko">리안</td><td>Rian <span class="muted small">Rian Ozent</span></td><td class="small">personaje</td><td><span class="badge s-match">aprobada</span></td><td class="mono small">21</td><td class="mono small">39</td></tr><tr class=""><td class="ko">빈센트</td><td>Vincent <span class="muted small">Vincent Arian</span></td><td class="small">personaje</td><td><span class="badge s-locked">bloqueada</span></td><td class="mono small">1</td><td class="mono small">12</td></tr><tr class=""><td class="ko">알페아스</td><td>Alpheas</td><td class="small">personaje</td><td><span class="badge s-match">aprobada</span></td><td class="mono small">9</td><td class="mono small">26</td></tr><tr class=""><td class="ko">포톤 캐논</td><td>Photon Cannon</td><td class="small">habilidad</td><td><span class="badge s-pending">pendiente</span></td><td class="mono small">58</td><td class="mono small">1</td></tr><tr class=""><td class="ko">스피릿 존</td><td>Spirit Zone</td><td class="small">habilidad</td><td><span class="badge s-match">aprobada</span></td><td class="mono small">30</td><td class="mono small">22</td></tr><tr class=""><td class="ko">알페아스 마법학교</td><td>Escuela de Magia Alpheas</td><td class="small">lugar</td><td><span class="badge s-locked">bloqueada</span></td><td class="mono small">9</td><td class="mono small">48</td></tr><tr class=""><td class="ko">마법사 협회</td><td>Asociación de Magos</td><td class="small">lugar</td><td><span class="badge s-pending">pendiente</span></td><td class="mono small">60</td><td class="mono small">1</td></tr></tbody></table></div>
+<aside class="detail" aria-label="Shirone"><p class="ko" style="font-size:24px">시로네</p><h2>Shirone <span class="muted small">Shirone Arian</span></h2>
+<p class="small muted">Variantes: <span class="ko">시로네, 시로네 아리안</span></p>
+<h3>Historial por lote</h3><div><p class="small"><strong>Lote 1</strong> <span class="muted mono">caps. 1–25</span></p><p class="small">Hijo adoptivo de un leñador; aprende a leer a escondidas y descubre la magia.</p></div><div><p class="small"><strong>Lote 2</strong> <span class="muted mono">caps. 26–50</span></p><p class="small">Entra a la Escuela de Magia Alpheas como alumno especial.</p></div><div><p class="small"><strong>Lote 3</strong> <span class="muted mono">caps. 51–75, abierto</span></p><p class="small">Entrena la Zona Espiritual junto a Amy.</p></div>
+<div style="display:flex;gap:8px;margin-top:auto"><button class="btn">Cambiar nombre desde un lote</button><button class="btn">Fusionar</button><button class="btn">Bloquear</button></div></aside></div>
+</main></div></body></html>
