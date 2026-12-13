@@ -5,3 +5,5 @@ export * from './schemas';
 export * from './styleGuide';
 export * from './extraction';
 export * from './gemini';
+export * from './entities';
+export * from './export';
