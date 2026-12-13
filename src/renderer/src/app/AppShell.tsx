@@ -12,12 +12,16 @@ import { useNovel } from './novel-context';
 import { Sidebar } from './Sidebar';
 
 /** Screen registry: later tasks replace the placeholder components here. */
-function renderScreen(screen: ScreenId, novelPath: string | null): ReactNode {
+function renderScreen(
+  screen: ScreenId,
+  novelPath: string | null,
+  navigate: (screen: ScreenId) => void,
+): ReactNode {
   switch (screen) {
     case 'novels':
       return <NovelsScreen onOpened={() => undefined} />;
     case 'bucle':
-      return <BucleScreen />;
+      return <BucleScreen onNavigate={navigate} />;
     case 'batches':
       return <BatchesScreen />;
     case 'entities':
@@ -41,7 +45,7 @@ export function AppShell() {
     <div className="grid h-screen grid-cols-[200px_minmax(0,1fr)]">
       <Sidebar current={screen} onNavigate={setRequested} />
       <main className="flex min-h-0 min-w-0 flex-col">
-        {renderScreen(screen, novel?.path ?? null)}
+        {renderScreen(screen, novel?.path ?? null, setRequested)}
       </main>
     </div>
   );
