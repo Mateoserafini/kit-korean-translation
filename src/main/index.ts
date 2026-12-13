@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
 import { registerEngineIpc } from './engine/ipc';
+import { registerExportIpc } from './export/ipc';
 import { registerStorageIpc } from './storage/ipc';
 
 function createWindow(): void {
@@ -29,6 +30,7 @@ function createWindow(): void {
 void app.whenReady().then(() => {
   registerStorageIpc();
   registerEngineIpc();
+  registerExportIpc();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -12,6 +12,8 @@ import {
   ExtractionResult,
   extractionResponseSchema,
   mergeCandidate,
+  mergeEntities as mergeRegistryEntities,
+  remapBatchEntries,
   scanChunk,
   toBatchEntry,
   toRunLog,
@@ -70,6 +72,16 @@ export interface ReviewEngine {
   /** Small Gemini call that drafts the summary of the batch awaiting close. */
   summaryDraft(): Promise<string>;
   closeBatch(input: BatchCloseInput): Promise<ReviewStatus>;
+  /**
+   * Applies a change to the entity registry inside the engine queue, so it never interleaves with review actions
+   * or pre-extraction writes. The result is validated on write; a throwing `change` stores nothing.
+   */
+  editEntities(change: (registry: EntityRegistry) => EntityRegistry): Promise<EntityRegistry>;
+  /**
+   * Human merge of `dropId` into `keepId`: registry, the OPEN batch (closed ones stay frozen, D6) and the
+   * `matchedEntityId` of pending and pre-extracted candidates.
+   */
+  mergeEntity(keepId: string, dropId: string): Promise<EntityRegistry>;
   /** Resolves when no Gemini call is in flight and the queue is drained (for tests and shutdown). */
   whenIdle(): Promise<void>;
 }
@@ -431,9 +443,19 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
 
   async function approveLocked(candidateId: string, rawEdits: unknown): Promise<ReviewStatus> {
     const edits = CandidateEdits.parse(rawEdits ?? {});
-    const { s, candidate } = pending(candidateId);
+    const { s, candidate: stored } = pending(candidateId);
+    // The registry may have gained this entity since the candidate was classified (a crash between the registry
+    // and state writes, or the Entidades screen): re-classify against the current one so it is not duplicated.
+    const registry0 = await readEntities(novelDir);
+    const { chunk } = locate(await getPlan(), s);
+    const [current = stored] = reclassify(
+      [stored],
+      registry0,
+      chunk.chapters.map((c) => c.number),
+    );
+    const candidate: Candidate = { ...current, id: stored.id };
     const edited: Candidate = { ...candidate, ...edits };
-    const { registry, entityId } = approveCandidate(await readEntities(novelDir), edited);
+    const { registry, entityId } = approveCandidate(registry0, edited);
     return resolve(s, edited, entityId, registry, candidate.classification !== 'match');
   }
 
@@ -546,6 +568,9 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
 
   async function prepareSummary() {
     const s = requireAwaitingClose();
+    // already closed by an attempt that crashed before the state was saved: nothing to draft, closeBatch advances
+    const stored = await readBatch(novelDir, s.batchId);
+    if (stored?.status === 'closed') return { alreadyClosed: stored.summary };
     const batch = await openSnapshot(s.batchId);
     const [styleGuide, config, previous] = await Promise.all([
       readStyleGuide(novelDir),
@@ -559,6 +584,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       ...(previous?.summary && { previousSummary: previous.summary }),
     });
     return {
+      alreadyClosed: undefined,
       model: config.model,
       chunkInfo: {
         batchId: s.batchId,
@@ -609,6 +635,47 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
     return buildStatus();
   }
 
+  // ---- entity edits (renderer) ------------------------------------------
+
+  async function editEntitiesLocked(
+    change: (registry: EntityRegistry) => EntityRegistry,
+  ): Promise<EntityRegistry> {
+    const registry = await writeEntities(novelDir, change(await readEntities(novelDir)));
+    notify();
+    return registry;
+  }
+
+  /** Batches and state first, registry last: a crash midway leaves both ids valid and the merge can be repeated. */
+  async function mergeEntityLocked(keepId: string, dropId: string): Promise<EntityRegistry> {
+    const { registry, remap } = mergeRegistryEntities(await readEntities(novelDir), keepId, dropId);
+    for (const batch of await listBatches(novelDir)) {
+      const mentionsDrop =
+        batch.entries.some((e) => e.entityId === dropId) || batch.newEntityIds.includes(dropId);
+      if (batch.status === 'open' && mentionsDrop) {
+        await writeBatch(novelDir, remapBatchEntries(batch, remap));
+      }
+    }
+    const s = state;
+    if (s) {
+      const point = (cs: Candidate[]) =>
+        cs.map((c) => (c.matchedEntityId === dropId ? { ...c, matchedEntityId: keepId } : c));
+      const touched = (cs: readonly Candidate[]) => cs.some((c) => c.matchedEntityId === dropId);
+      if (touched(s.candidates) || (s.preExtracted && touched(s.preExtracted.candidates))) {
+        await setState({
+          ...s,
+          candidates: point(s.candidates),
+          preExtracted: s.preExtracted && {
+            ...s.preExtracted,
+            candidates: point(s.preExtracted.candidates),
+          },
+        });
+      }
+    }
+    const stored = await writeEntities(novelDir, registry);
+    notify();
+    return stored;
+  }
+
   // ---- public API -------------------------------------------------------
 
   const act = <T>(fn: () => Promise<T>): Promise<T> =>
@@ -633,6 +700,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
     retry: () => act(retryLocked),
     async summaryDraft() {
       const prepared = await act(prepareSummary);
+      if (prepared.alreadyClosed !== undefined) return prepared.alreadyClosed;
       const startedAt = new Date(now()).toISOString();
       const t0 = now();
       let result: GeminiResult<BatchSummaryResult>;
@@ -653,6 +721,8 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       return result.data.summary;
     },
     closeBatch: (input) => act(() => closeLocked(BatchCloseInput.parse(input))),
+    editEntities: (change) => act(() => editEntitiesLocked(change)),
+    mergeEntity: (keepId, dropId) => act(() => mergeEntityLocked(keepId, dropId)),
     async whenIdle() {
       for (;;) {
         const pendingCalls = [...inflight.values()];

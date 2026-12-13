@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { z } from 'zod';
-import { BatchSnapshot, EntityRegistry, ProjectConfig, ReviewState } from '@core/index';
+import { ProjectConfig } from '@core/index';
 import { addNovel, findNovel, listNovels, removeNovel, touchNovel } from './novels';
 import {
   initProject,
@@ -13,10 +13,7 @@ import {
   readProjectConfig,
   readReviewState,
   readStyleGuide,
-  writeBatch,
-  writeEntities,
   writeProjectConfig,
-  writeReviewState,
   writeStyleGuide,
 } from './project';
 
@@ -69,12 +66,9 @@ export function registerStorageIpc(): void {
   handleNovel('project:getStyleGuide', none, (d) => readStyleGuide(d));
   handleNovel('project:setStyleGuide', z.string(), (d, text) => writeStyleGuide(d, text));
   handleNovel('project:getEntities', none, (d) => readEntities(d));
-  handleNovel('project:setEntities', EntityRegistry, (d, registry) => writeEntities(d, registry));
   handleNovel('project:listBatches', none, (d) => listBatches(d));
   handleNovel('project:getBatch', z.number().int().positive(), (d, id) => readBatch(d, id));
-  handleNovel('project:setBatch', BatchSnapshot, (d, snapshot) => writeBatch(d, snapshot));
   handleNovel('project:getReviewState', none, (d) => readReviewState(d));
-  handleNovel('project:setReviewState', ReviewState, (d, state) => writeReviewState(d, state));
   handleNovel('project:listRuns', none, (d) => listRuns(d));
   handleNovel('project:listChapters', none, (d) => listChapters(d));
   handleNovel('project:readChapter', z.number().int().nonnegative(), (d, n) => readChapter(d, n));

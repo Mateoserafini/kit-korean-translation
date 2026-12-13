@@ -20,12 +20,9 @@ const api: KitApi = {
     getStyleGuide: (novelDir) => call('project:getStyleGuide', novelDir),
     setStyleGuide: (novelDir, text) => call('project:setStyleGuide', novelDir, text),
     getEntities: (novelDir) => call('project:getEntities', novelDir),
-    setEntities: (novelDir, registry) => call('project:setEntities', novelDir, registry),
     listBatches: (novelDir) => call('project:listBatches', novelDir),
     getBatch: (novelDir, batchId) => call('project:getBatch', novelDir, batchId),
-    setBatch: (novelDir, snapshot) => call('project:setBatch', novelDir, snapshot),
     getReviewState: (novelDir) => call('project:getReviewState', novelDir),
-    setReviewState: (novelDir, state) => call('project:setReviewState', novelDir, state),
     listRuns: (novelDir) => call('project:listRuns', novelDir),
     listChapters: (novelDir) => call('project:listChapters', novelDir),
     readChapter: (novelDir, chapter) => call('project:readChapter', novelDir, chapter),
@@ -55,6 +52,19 @@ const api: KitApi = {
         ipcRenderer.removeListener('review:updated', listener);
       };
     },
+  },
+  entities: {
+    rename: (novelDir, id, nameEs) => call('entities:rename', novelDir, { id, nameEs }),
+    setOverride: (novelDir, id, fromBatch, nameEs) =>
+      call('entities:setOverride', novelDir, { id, fromBatch, nameEs }),
+    removeOverride: (novelDir, id, fromBatch) =>
+      call('entities:removeOverride', novelDir, { id, fromBatch }),
+    setStatus: (novelDir, id, status) => call('entities:setStatus', novelDir, { id, status }),
+    merge: (novelDir, keepId, dropId) => call('entities:merge', novelDir, { keepId, dropId }),
+  },
+  export: {
+    preview: (novelDir, scope) => call('export:preview', novelDir, scope),
+    save: (novelDir, scope, format) => call('export:save', novelDir, scope, format),
   },
 };
 

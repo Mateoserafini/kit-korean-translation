@@ -11,6 +11,7 @@ import {
   readBatch,
   readEntities,
   readReviewState,
+  writeBatch,
   writeEntities,
   writeProjectConfig,
 } from '../storage';
@@ -212,6 +213,21 @@ describe('review loop flow', () => {
     await expect(e.next()).rejects.toThrow(/pending/i);
     expect(await snapshotFiles()).toBe(before);
     expect(await state(e)).toEqual(s);
+  });
+
+  it('re-approving after a crash between registry write and state write does not duplicate the entity', async () => {
+    handler = (_r, ch) => (ch[0] === 1 ? extraction(newEntity('아르핀', 'Arpin', 1)) : empty);
+    const e = await setup();
+    await e.start();
+    await e.whenIdle();
+    const c = (await state(e)).candidates[0]!;
+    const { approveCandidate } = await import('@core/index');
+    await writeEntities(dir, approveCandidate(await readEntities(dir), c).registry); // crash after registry write
+    const e2 = engineFor();
+    await e2.start();
+    await e2.whenIdle();
+    await e2.approve((await state(e2)).candidates[0]!.id);
+    expect((await readEntities(dir)).entities.filter((x) => x.hangul === '아르핀')).toHaveLength(1);
   });
 
   it('never lets an approved candidate touch a locked entity', async () => {
@@ -496,6 +512,18 @@ describe('close batch', () => {
     expect(calls.at(-1)!.summary).toBe(true);
     expect((await listRuns(dir)).length).toBe(runsBefore + 1);
     expect(await readBatch(dir, 1)).toMatchObject({ status: 'open', summary: '' });
+  });
+
+  it('returns the stored summary without a call when the batch was already closed by a crashed attempt', async () => {
+    const e = await toAwaitingClose();
+    const open = (await readBatch(dir, 1))!;
+    await writeBatch(dir, { ...open, status: 'closed', summary: 'Ya cerrado.' }); // crash before the state write
+    const callsBefore = calls.length;
+    const runsBefore = (await listRuns(dir)).length;
+    expect(await e.summaryDraft()).toBe('Ya cerrado.');
+    expect(calls.length).toBe(callsBefore);
+    expect((await listRuns(dir)).length).toBe(runsBefore);
+    expect(await state(e)).toMatchObject({ batchId: 1, phase: 'awaiting-close' });
   });
 
   it('closes the batch with the user edits, freezes it and moves to the next batch', async () => {

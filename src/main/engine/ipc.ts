@@ -1,6 +1,14 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { z } from 'zod';
-import { BatchCloseInput, CandidateEdits } from '@core/index';
+import {
+  BatchCloseInput,
+  CandidateEdits,
+  EntityStatus,
+  removeNameOverride,
+  renameEntity,
+  setEntityStatus,
+  setNameOverride,
+} from '@core/index';
 import { createGeminiClient } from '../gemini/client';
 import { createElectronSecrets } from '../gemini/electronSecrets';
 import { findNovel } from '../storage/novels';
@@ -8,7 +16,7 @@ import { createReviewEngine, type ReviewEngine } from './engine';
 import type { ReviewUpdate } from './types';
 
 /** The renderer may only address folders the user opened: novelDir must be a remembered novel. */
-async function knownNovel(input: unknown): Promise<string> {
+export async function knownNovel(input: unknown): Promise<string> {
   const novelDir = z.string().min(1).parse(input);
   const known = await findNovel(app.getPath('userData'), novelDir);
   if (known === null) throw new Error(`Unknown novel folder: ${novelDir}`);
@@ -66,6 +74,26 @@ export function registerEngineIpc(): void {
   handle('review:retry', none, (e) => e.retry());
   handle('review:summaryDraft', none, (e) => e.summaryDraft());
   handle('review:closeBatch', BatchCloseInput, (e, input) => e.closeBatch(input));
+
+  // Entity edits from the renderer go through the engine queue so they never race the loop's own writes.
+  const entityId = z.string().min(1);
+  const nameEs = z.string().trim().min(1);
+  const fromBatch = z.number().int().positive();
+  handle('entities:rename', z.object({ id: entityId, nameEs }), (e, p) =>
+    e.editEntities((r) => renameEntity(r, p.id, p.nameEs)),
+  );
+  handle('entities:setOverride', z.object({ id: entityId, fromBatch, nameEs }), (e, p) =>
+    e.editEntities((r) => setNameOverride(r, p.id, p.fromBatch, p.nameEs)),
+  );
+  handle('entities:removeOverride', z.object({ id: entityId, fromBatch }), (e, p) =>
+    e.editEntities((r) => removeNameOverride(r, p.id, p.fromBatch)),
+  );
+  handle('entities:setStatus', z.object({ id: entityId, status: EntityStatus }), (e, p) =>
+    e.editEntities((r) => setEntityStatus(r, p.id, p.status)),
+  );
+  handle('entities:merge', z.object({ keepId: entityId, dropId: entityId }), (e, p) =>
+    e.mergeEntity(p.keepId, p.dropId),
+  );
 
   ipcMain.handle('gemini:hasKey', () => keyStore.hasApiKey());
   ipcMain.handle('gemini:saveKey', (_event, key: unknown) =>

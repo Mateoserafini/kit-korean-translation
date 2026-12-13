@@ -7,6 +7,9 @@ import type {
   RunLog,
   BatchCloseInput,
   CandidateEdits,
+  EntityStatus,
+  ExportScope,
+  Glossary,
 } from '@core/index';
 import type { ReviewStatus, ReviewUpdate } from '../main/engine/types';
 
@@ -34,13 +37,11 @@ export interface KitApi {
     setConfig(novelDir: string, config: ProjectConfig): Promise<ProjectConfig>;
     getStyleGuide(novelDir: string): Promise<string>;
     setStyleGuide(novelDir: string, text: string): Promise<void>;
+    /** Read-only: writes to entities, batches and the review state go through `entities.*` and `review.*` (engine queue). */
     getEntities(novelDir: string): Promise<EntityRegistry>;
-    setEntities(novelDir: string, registry: EntityRegistry): Promise<EntityRegistry>;
     listBatches(novelDir: string): Promise<BatchSnapshot[]>;
     getBatch(novelDir: string, batchId: number): Promise<BatchSnapshot | null>;
-    setBatch(novelDir: string, snapshot: BatchSnapshot): Promise<BatchSnapshot>;
     getReviewState(novelDir: string): Promise<ReviewState | null>;
-    setReviewState(novelDir: string, state: ReviewState): Promise<ReviewState>;
     listRuns(novelDir: string): Promise<RunLog[]>;
     listChapters(novelDir: string): Promise<ChapterPlan>;
     readChapter(novelDir: string, chapter: number): Promise<string>;
@@ -66,5 +67,28 @@ export interface KitApi {
     closeBatch(novelDir: string, input: BatchCloseInput): Promise<ReviewStatus>;
     /** Subscribes to `review:updated`; returns the unsubscribe function. */
     onUpdated(callback: (update: ReviewUpdate) => void): () => void;
+  };
+  /** Entity edits run inside the engine queue (never race the loop) and push `review:updated`. Each resolves with the new registry. */
+  entities: {
+    /** Global rename; it propagates to closed batches because names are read from the registry (D6). */
+    rename(novelDir: string, id: string, nameEs: string): Promise<EntityRegistry>;
+    /** Name from `fromBatch` onwards. */
+    setOverride(
+      novelDir: string,
+      id: string,
+      fromBatch: number,
+      nameEs: string,
+    ): Promise<EntityRegistry>;
+    removeOverride(novelDir: string, id: string, fromBatch: number): Promise<EntityRegistry>;
+    /** Lock / unlock / approve. */
+    setStatus(novelDir: string, id: string, status: EntityStatus): Promise<EntityRegistry>;
+    /** Merges `dropId` into `keepId`; only the open batch and pending candidates are rewritten. */
+    merge(novelDir: string, keepId: string, dropId: string): Promise<EntityRegistry>;
+  };
+  export: {
+    /** Glossary as of the scope, for the Exportar screen. */
+    preview(novelDir: string, scope: ExportScope): Promise<Glossary>;
+    /** Asks where to save; resolves with the written path, or null when cancelled. */
+    save(novelDir: string, scope: ExportScope, format: 'json' | 'md'): Promise<string | null>;
   };
 }
