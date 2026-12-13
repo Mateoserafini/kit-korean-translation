@@ -22,9 +22,9 @@ Fuente: `src/renderer/src/styles.css` (tokens de shadcn/ui, base zinc, solo tema
 | `--input` | `oklch(1 0 0 / 15%)` | Borde de campos |
 | `--ring` | `oklch(0.552 0.016 285.938)` | Foco |
 
-## Propuesta M1 (no está en las fuentes; requiere aceptación)
+## Colores de estado
 
-Colores de estado que las maquetas necesitan y `styles.css` todavía no declara.
+Aceptados por el usuario en M1; declarados en `src/renderer/src/styles.css`.
 
 | Token | Valor | Uso |
 |---|---|---|

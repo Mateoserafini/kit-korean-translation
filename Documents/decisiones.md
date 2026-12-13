@@ -1,5 +1,12 @@
 # Decisiones
 
+## 2026-12-13: Sesión 2, implementación general (M2 a M7)
+
+- **Dirección de diseño:** A, mesa de trabajo (`design/m1-pantallas/01` a `03`). La B queda como alternativa descartada.
+- **Colores de estado aceptados:** `--status-new`, `--status-match`, `--status-duplicate` y `--status-locked` pasan a `styles.css` (utilidades `text-status-*`, `bg-status-*`).
+- **Alcance:** el usuario autorizó implementar todos los módulos restantes (M2 a M7) en una sola tanda; seguimiento en `odd/tasks/glossary-app.md`.
+- **Revisión de diseño:** al avanzar la UI se corre `/hallmark audit` y se corrige lo que marque.
+
 ## 2026-12-13: Sesión 1, módulo M1 (diseño)
 
 - **Formato:** se corrió `npm run format` sobre todo el repo (commit `fb1eacd`).
