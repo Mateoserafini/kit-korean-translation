@@ -170,7 +170,7 @@ describe('formatting', () => {
   });
 
   it('describes the chunk position', () => {
-    expect(chunkSummary(status())).toBe('Lote 3, tramo 2 de 5 (caps. 56–60)');
+    expect(chunkSummary(status())).toBe('Lote 3, tramo 2 de 5 (caps. 56 a 60)');
     expect(chunkSummary(status({ chunk: null }))).toBe('Lote 3, tramo 2 de 5');
     expect(chunkSummary(status({ state: null }))).toBe('');
   });

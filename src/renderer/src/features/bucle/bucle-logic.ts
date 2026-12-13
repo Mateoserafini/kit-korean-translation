@@ -108,7 +108,7 @@ export function chunkSummary(status: ReviewStatus): string {
   const { state, chunk } = status;
   if (!state) return '';
   const base = `Lote ${state.batchId}, tramo ${state.chunkId} de ${status.chunksInBatch}`;
-  return chunk ? `${base} (caps. ${chunk.fromChapter}–${chunk.toChapter})` : base;
+  return chunk ? `${base} (caps. ${chunk.fromChapter} a ${chunk.toChapter})` : base;
 }
 
 export function reviewedSummary(status: ReviewStatus): string {

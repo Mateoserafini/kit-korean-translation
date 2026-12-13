@@ -303,7 +303,7 @@ function BucleLoop({ novelPath, onNavigate }: BucleScreenProps & { novelPath: st
         <p role="status">
           {status.paused
             ? 'En pausa. Reanudá para extraer el tramo.'
-            : `Extrayendo el tramo${status.chunk ? ` (caps. ${status.chunk.fromChapter}–${status.chunk.toChapter})` : ''}…`}
+            : `Extrayendo el tramo${status.chunk ? ` (caps. ${status.chunk.fromChapter} a ${status.chunk.toChapter})` : ''}…`}
         </p>
       </Centered>
     );
@@ -337,7 +337,7 @@ function BucleLoop({ novelPath, onNavigate }: BucleScreenProps & { novelPath: st
           selectedId={selectedId}
           onSelect={setSelectedId}
           chapters={
-            status.chunk ? `caps. ${status.chunk.fromChapter}–${status.chunk.toChapter}` : ''
+            status.chunk ? `caps. ${status.chunk.fromChapter} a ${status.chunk.toChapter}` : ''
           }
         />
         {selected && draft ? (

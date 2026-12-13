@@ -7,9 +7,9 @@ Fuente: `src/renderer/src/styles.css` (tokens de shadcn/ui, base zinc, solo tema
 | Token | Valor | Uso |
 |---|---|---|
 | `--background` | `oklch(0.141 0.005 285.823)` | Fondo de la app |
-| `--foreground` | `oklch(0.985 0 0)` | Texto principal |
+| `--foreground` | `oklch(0.985 0.005 286)` | Texto principal |
 | `--card` | `oklch(0.21 0.006 285.885)` | Paneles y tarjetas |
-| `--card-foreground` | `oklch(0.985 0 0)` | Texto sobre paneles |
+| `--card-foreground` | `oklch(0.985 0.005 286)` | Texto sobre paneles |
 | `--popover` | `oklch(0.21 0.006 285.885)` | Menús flotantes |
 | `--primary` | `oklch(0.92 0.004 286.32)` | Acción principal |
 | `--primary-foreground` | `oklch(0.21 0.006 285.885)` | Texto sobre acción principal |

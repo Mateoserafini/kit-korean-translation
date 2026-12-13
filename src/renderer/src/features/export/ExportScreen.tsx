@@ -153,7 +153,7 @@ function ExportForm({ novelPath, data }: { novelPath: string; data: Data }) {
               >
                 {snapshots.map((s) => (
                   <option key={s.batchId} value={s.batchId}>
-                    Lote {s.batchId} (caps. {s.fromChapter}–{s.toChapter},{' '}
+                    Lote {s.batchId} (caps. {s.fromChapter} a {s.toChapter},{' '}
                     {s.status === 'closed' ? 'cerrado' : 'abierto'})
                   </option>
                 ))}
