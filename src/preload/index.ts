@@ -1,10 +1,35 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
+import type { KitApi } from './api';
 
-// Typed IPC bridge. Domain channels are added from module F1 onward.
-const api = {
+export type { KitApi, NovelEntry } from './api';
+
+const call = <T>(channel: string, ...args: unknown[]): Promise<T> =>
+  ipcRenderer.invoke(channel, ...args) as Promise<T>;
+
+const api: KitApi = {
   platform: process.platform,
+  novels: {
+    list: () => call('novels:list'),
+    openFolder: () => call('novels:openFolder'),
+    remove: (novelDir) => call('novels:remove', novelDir),
+  },
+  project: {
+    open: (novelDir) => call('project:open', novelDir),
+    getConfig: (novelDir) => call('project:getConfig', novelDir),
+    setConfig: (novelDir, config) => call('project:setConfig', novelDir, config),
+    getStyleGuide: (novelDir) => call('project:getStyleGuide', novelDir),
+    setStyleGuide: (novelDir, text) => call('project:setStyleGuide', novelDir, text),
+    getEntities: (novelDir) => call('project:getEntities', novelDir),
+    setEntities: (novelDir, registry) => call('project:setEntities', novelDir, registry),
+    listBatches: (novelDir) => call('project:listBatches', novelDir),
+    getBatch: (novelDir, batchId) => call('project:getBatch', novelDir, batchId),
+    setBatch: (novelDir, snapshot) => call('project:setBatch', novelDir, snapshot),
+    getReviewState: (novelDir) => call('project:getReviewState', novelDir),
+    setReviewState: (novelDir, state) => call('project:setReviewState', novelDir, state),
+    listRuns: (novelDir) => call('project:listRuns', novelDir),
+    listChapters: (novelDir) => call('project:listChapters', novelDir),
+    readChapter: (novelDir, chapter) => call('project:readChapter', novelDir, chapter),
+  },
 };
-
-export type PreloadApi = typeof api;
 
 contextBridge.exposeInMainWorld('api', api);

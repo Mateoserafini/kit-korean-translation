@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
-import type { PreloadApi } from '../../preload';
+import type { KitApi } from '../../preload/api';
 
 declare global {
   interface Window {
-    api: PreloadApi;
+    api: KitApi;
   }
 }
