@@ -1,0 +1,215 @@
+import { z } from 'zod';
+
+export const DEFAULT_MODEL = 'gemini-4-hydrogen';
+
+export const EntityType = z.enum(['character', 'skill', 'place', 'term']);
+export type EntityType = z.infer<typeof EntityType>;
+
+export const TranslationType = z.enum(['english', 'spanish']);
+export type TranslationType = z.infer<typeof TranslationType>;
+
+export const EntityStatus = z.enum(['pending', 'approved', 'locked']);
+export type EntityStatus = z.infer<typeof EntityStatus>;
+
+/** project.json. The chapter number always comes from `Chapter - N - ...`, so it is not configurable. */
+export const ProjectConfig = z.object({
+  model: z.string().min(1).default(DEFAULT_MODEL),
+  chunkSize: z.number().int().positive().default(5),
+  batchSize: z.number().int().positive().default(25),
+});
+export type ProjectConfig = z.infer<typeof ProjectConfig>;
+
+export const NameOverride = z.object({
+  fromBatch: z.number().int().positive(),
+  nameEs: z.string().min(1),
+});
+export type NameOverride = z.infer<typeof NameOverride>;
+
+/** Entity of entities.json (spec §2.1). Identity is global; role/description live in batch snapshots. */
+export const Entity = z.object({
+  id: z.string().min(1),
+  type: EntityType,
+  hangul: z.string().min(1),
+  hangulVariants: z.array(z.string()).default([]),
+  nameEs: z.string().min(1),
+  nameOverrides: z.array(NameOverride).default([]),
+  fullNameEs: z.string().optional(),
+  translationType: TranslationType.optional(),
+  firstSeenChapter: z.number().int().nonnegative(),
+  chaptersSeen: z.array(z.number().int().nonnegative()).default([]),
+  status: EntityStatus,
+});
+export type Entity = z.infer<typeof Entity>;
+
+export const EntityRegistry = z.object({
+  version: z.literal(1),
+  entities: z.array(Entity),
+});
+export type EntityRegistry = z.infer<typeof EntityRegistry>;
+
+export const BatchStatus = z.enum(['open', 'closed']);
+export type BatchStatus = z.infer<typeof BatchStatus>;
+
+export const BatchEntry = z.object({
+  entityId: z.string().min(1),
+  role: z.string(),
+  description: z.string(),
+  state: z.string(),
+});
+export type BatchEntry = z.infer<typeof BatchEntry>;
+
+/** batch_NN.json (spec §2.2). */
+export const BatchSnapshot = z.object({
+  batchId: z.number().int().positive(),
+  fromChapter: z.number().int().nonnegative(),
+  toChapter: z.number().int().nonnegative(),
+  status: BatchStatus,
+  summary: z.string(),
+  entries: z.array(BatchEntry),
+  newEntityIds: z.array(z.string()),
+});
+export type BatchSnapshot = z.infer<typeof BatchSnapshot>;
+
+/** Korean quote of an appearance. */
+export const Quote = z.object({
+  chapter: z.number().int().nonnegative(),
+  text: z.string().min(1),
+});
+export type Quote = z.infer<typeof Quote>;
+
+export const Classification = z.enum(['match', 'possible-duplicate', 'new']);
+export type Classification = z.infer<typeof Classification>;
+
+/** Candidate awaiting review in the loop. */
+export const Candidate = z.object({
+  id: z.string().min(1),
+  hangul: z.string().min(1),
+  nameEs: z.string().min(1),
+  type: EntityType,
+  fullNameEs: z.string().optional(),
+  translationType: TranslationType.optional(),
+  role: z.string(),
+  description: z.string(),
+  quotes: z.array(Quote),
+  classification: Classification,
+  matchedEntityId: z.string().optional(),
+});
+export type Candidate = z.infer<typeof Candidate>;
+
+/** A chunk is identified by its batch and its 1-based position inside the batch. */
+export const ChunkRef = z.object({
+  batchId: z.number().int().positive(),
+  chunkId: z.number().int().positive(),
+});
+export type ChunkRef = z.infer<typeof ChunkRef>;
+
+export const PreExtractedChunk = ChunkRef.extend({ candidates: z.array(Candidate) });
+export type PreExtractedChunk = z.infer<typeof PreExtractedChunk>;
+
+/** review-state.json: loop position, pending candidates and the pre-extracted next chunk. */
+export const ReviewState = ChunkRef.extend({
+  candidates: z.array(Candidate),
+  preExtracted: PreExtractedChunk.nullable(),
+});
+export type ReviewState = z.infer<typeof ReviewState>;
+
+/** runs/NNNN.json: one Gemini call (spec §3.4). */
+export const RunLog = z.object({
+  id: z.number().int().positive(),
+  chunk: ChunkRef.extend({
+    fromChapter: z.number().int().nonnegative(),
+    toChapter: z.number().int().nonnegative(),
+  }),
+  model: z.string().min(1),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  costUsd: z.number().nonnegative(),
+  finishReason: z.string(),
+  error: z.string().optional(),
+  startedAt: z.string(),
+  durationMs: z.number().nonnegative(),
+});
+export type RunLog = z.infer<typeof RunLog>;
+
+const quotes = z.array(Quote).min(1);
+
+/** Gemini output (spec §3.3): only news, each appearance with a Korean quote. */
+export const ExtractionResult = z.object({
+  newEntities: z.array(
+    z.object({
+      hangul: z.string().min(1),
+      nameEs: z.string().min(1),
+      type: EntityType,
+      fullNameEs: z.string().optional(),
+      translationType: TranslationType.optional(),
+      role: z.string(),
+      description: z.string(),
+      quotes,
+    }),
+  ),
+  newVariants: z.array(
+    z.object({
+      hangul: z.string().min(1),
+      variant: z.string().min(1),
+      quote: Quote,
+    }),
+  ),
+  updatedRoles: z.array(
+    z.object({
+      hangul: z.string().min(1),
+      role: z.string(),
+      description: z.string(),
+      quotes,
+    }),
+  ),
+});
+export type ExtractionResult = z.infer<typeof ExtractionResult>;
+
+const str = { type: 'string' } as const;
+const quoteSchema = {
+  type: 'object',
+  properties: { chapter: { type: 'integer' }, text: str },
+  required: ['chapter', 'text'],
+} as const;
+const quotesSchema = { type: 'array', items: quoteSchema } as const;
+
+/** Gemini `responseSchema` (OpenAPI subset) matching {@link ExtractionResult}. */
+export const extractionResponseSchema = {
+  type: 'object',
+  properties: {
+    newEntities: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          hangul: str,
+          nameEs: str,
+          type: { type: 'string', enum: EntityType.options },
+          fullNameEs: str,
+          translationType: { type: 'string', enum: TranslationType.options },
+          role: str,
+          description: str,
+          quotes: quotesSchema,
+        },
+        required: ['hangul', 'nameEs', 'type', 'role', 'description', 'quotes'],
+      },
+    },
+    newVariants: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { hangul: str, variant: str, quote: quoteSchema },
+        required: ['hangul', 'variant', 'quote'],
+      },
+    },
+    updatedRoles: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { hangul: str, role: str, description: str, quotes: quotesSchema },
+        required: ['hangul', 'role', 'description', 'quotes'],
+      },
+    },
+  },
+  required: ['newEntities', 'newVariants', 'updatedRoles'],
+} as const;
