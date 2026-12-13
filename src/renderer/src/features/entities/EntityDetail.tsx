@@ -69,8 +69,8 @@ export function EntityDetail({
           <span className="text-muted-foreground text-xs font-normal">{entity.fullNameEs}</span>
         ) : null}
       </h2>
-      <p className="text-xs">
-        <span className="text-muted-foreground">{TYPE_LABEL[entity.type]} · </span>
+      <p className="flex flex-wrap gap-x-2 text-xs">
+        <span className="text-muted-foreground">{TYPE_LABEL[entity.type]}</span>
         <span className={cn('font-medium', STATUS_CLASS[entity.status])}>
           {STATUS_LABEL[entity.status]}
         </span>
@@ -116,8 +116,8 @@ export function EntityDetail({
             <li key={h.batchId} className="text-xs">
               <p>
                 <strong>Lote {h.batchId}</strong>{' '}
-                <span className="text-muted-foreground font-mono">
-                  caps. {h.fromChapter}–{h.toChapter}
+                <span className="text-muted-foreground tabular-nums">
+                  caps. {h.fromChapter} a {h.toChapter}
                   {h.status === 'open' ? ', abierto' : ''}
                 </span>
                 {h.isNew ? <span className="text-status-new ml-1.5">nueva</span> : null}

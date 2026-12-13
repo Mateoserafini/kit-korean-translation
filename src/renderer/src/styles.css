@@ -1,3 +1,8 @@
+/* Hallmark · checked: 2026-12-13 · genre: modern-minimal (inferred) · app screen
+ * floor: 0 FAIL · fixed: 7 (10a, 19, 20, 22, 26b, 63, 64) · structural: none
+ * landing-page items (12, 13, 14) do not apply to this desktop tool: see Documents/hallmark-audit.md
+ * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · dismissed 49 · the batch timeline entry is a two-line button that wraps on purpose, its label is the batch and its chapters */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
@@ -8,19 +13,19 @@
   color-scheme: dark;
   --radius: 0.5rem;
   --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
+  --foreground: oklch(0.985 0.005 286);
   --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
+  --card-foreground: oklch(0.985 0.005 286);
   --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
+  --popover-foreground: oklch(0.985 0.005 286);
   --primary: oklch(0.92 0.004 286.32);
   --primary-foreground: oklch(0.21 0.006 285.885);
   --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
+  --secondary-foreground: oklch(0.985 0.005 286);
   --muted: oklch(0.274 0.006 286.033);
   --muted-foreground: oklch(0.705 0.015 286.067);
   --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
+  --accent-foreground: oklch(0.985 0.005 286);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -65,7 +70,28 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: var(--ring);
+    color: var(--foreground);
+  }
+  * {
+    caret-color: var(--foreground);
+    scrollbar-color: var(--muted-foreground) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

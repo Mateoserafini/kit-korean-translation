@@ -61,8 +61,8 @@ export function BatchDetail({
     >
       <h2 className="text-base font-semibold">
         Lote {batch.id}{' '}
-        <span className="text-muted-foreground font-mono text-xs font-normal">
-          caps. {batch.fromChapter}–{batch.toChapter}
+        <span className="text-muted-foreground text-xs font-normal tabular-nums">
+          caps. {batch.fromChapter} a {batch.toChapter}
         </span>
       </h2>
       <span

@@ -413,11 +413,11 @@ function Footer({
     <footer className="border-border flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-5 py-2.5 text-xs">
       <span>{chunkSummary(status)}</span>
       {reviewing ? <span className="text-muted-foreground">{reviewedSummary(status)}</span> : null}
-      <span className="font-mono">
+      <span className="tabular-nums">
         Tramo: {formatTokens(chunk.inputTokens)} tokens de entrada,{' '}
         {formatTokens(chunk.outputTokens)} de salida, {formatUsd(chunk.costUsd)}
       </span>
-      <span className="font-mono">
+      <span className="tabular-nums">
         Total: {formatTokens(total.inputTokens)} tokens de entrada,{' '}
         {formatTokens(total.outputTokens)} de salida, {formatUsd(total.costUsd)}
       </span>

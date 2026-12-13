@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { ArrowRight } from 'lucide-react';
 import type { Candidate, Classification, Entity, EntityType, TranslationType } from '@core/index';
 import { Badge } from '@renderer/components/ui/badge';
 import { Button } from '@renderer/components/ui/button';
@@ -26,7 +27,7 @@ const CLASSIFICATION_COLOR: Record<Classification, string> = {
 const ENTITY_TYPES: readonly EntityType[] = ['character', 'skill', 'place', 'term'];
 const TRANSLATION_TYPES: readonly TranslationType[] = ['english', 'spanish'];
 
-export function Kbd({ children }: { children: string }) {
+export function Kbd({ children }: { children: ReactNode }) {
   return (
     <kbd className="rounded border border-current/30 px-1.5 font-mono text-[11px] opacity-70">
       {children}
@@ -88,7 +89,7 @@ export function CandidateList({
                 </span>
                 {quote ? (
                   <span className={cn(KO, 'text-muted-foreground text-xs')}>
-                    “{quote.text}” <span className="font-mono">cap. {quote.chapter}</span>
+                    “{quote.text}” <span className="tabular-nums">cap. {quote.chapter}</span>
                   </span>
                 ) : null}
               </button>
@@ -161,7 +162,7 @@ export function Editor({
       <ul className="flex flex-col gap-1">
         {candidate.quotes.map((quote, index) => (
           <li key={index} className={cn(KO, 'text-muted-foreground text-sm')}>
-            “{quote.text}” <span className="font-mono text-xs">cap. {quote.chapter}</span>
+            “{quote.text}” <span className="text-xs tabular-nums">cap. {quote.chapter}</span>
           </li>
         ))}
       </ul>
@@ -247,7 +248,10 @@ export function Editor({
           Descartar <Kbd>D</Kbd>
         </Button>
         <Button variant="secondary" onClick={onNext} disabled={pending}>
-          Siguiente <Kbd>→</Kbd>
+          Siguiente{' '}
+          <Kbd>
+            <ArrowRight aria-hidden="true" className="size-3" />
+          </Kbd>
         </Button>
       </div>
       {mergeOpen ? (

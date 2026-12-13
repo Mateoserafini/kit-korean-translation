@@ -134,7 +134,7 @@ function Loaded({
               >
                 <span aria-hidden="true" className="bg-border mx-auto w-0.5" />
                 <p className="text-muted-foreground py-2 text-xs">
-                  Lotes {item.fromId} a {item.toId} sin empezar (caps. {item.fromChapter}–
+                  Lotes {item.fromId} a {item.toId} sin empezar (caps. {item.fromChapter} a{' '}
                   {item.toChapter})
                 </p>
               </li>
@@ -161,13 +161,13 @@ function Loaded({
                 onClick={() => onSelect(item.id)}
                 className={cn(
                   'focus-visible:ring-ring mb-2 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2',
-                  isCurrent ? 'bg-muted' : 'hover:bg-accent',
+                  isCurrent ? 'bg-muted' : 'hover:bg-accent active:bg-accent/70',
                 )}
               >
-                <span className="flex items-baseline gap-3">
+                <span className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-sm font-semibold">Lote {item.id}</span>
-                  <span className="text-muted-foreground font-mono text-xs">
-                    caps. {item.fromChapter}–{item.toChapter}
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    caps. {item.fromChapter} a {item.toChapter}
                   </span>
                   <span
                     className={cn(

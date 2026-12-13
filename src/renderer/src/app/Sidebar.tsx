@@ -60,7 +60,7 @@ export function Sidebar({
             onClick={() => onNavigate(id)}
             className={cn(
               'text-muted-foreground flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm',
-              'hover:bg-accent hover:text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2',
+              'hover:bg-accent hover:text-foreground active:bg-accent/70 focus-visible:ring-ring outline-none focus-visible:ring-2',
               'aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
               'disabled:pointer-events-none disabled:opacity-50',
             )}
