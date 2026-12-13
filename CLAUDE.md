@@ -4,7 +4,11 @@ App de escritorio (Electron + React + TypeScript) para armar glosarios por lote 
 Fuentes de verdad: `Documents/intent.md` (visión y alcance) y `Documents/spec.md` (arquitectura, datos, extracción, interfaz, fases). Léelos antes de implementar; no los repitas aquí.
 
 ## Comandos
-Todavía no hay código. Se completan en la fase F0 (arranque con `.bat`, test, lint, typecheck y un gate completo).
+- Arranque para probar: `Iniciar.bat` (instala dependencias si faltan y corre `npm run dev`).
+- Dev: `npm run dev` (electron-vite con recarga en vivo) · Build: `npm run build` · Preview: `npm start`
+- Test: `npm test` (Vitest, `src/**/*.test.ts`) · Lint: `npm run lint` · Typecheck: `npm run typecheck`
+- Gate completo (obligatorio antes de dar por terminado cualquier trabajo): `npm run gate`
+- npm 12 bloquea los scripts de instalación: `electron` está aprobado en `package.json` (`allowScripts`). Si falta `node_modules/electron/dist/electron.exe`, correr `node node_modules/electron/install.js`.
 
 ## Reglas
 - La lógica de dominio vive en `core/`, pura y testeable, sin Electron ni React.
@@ -19,6 +23,9 @@ Todavía no hay código. Se completan en la fase F0 (arranque con `.bat`, test, 
 - Vitest para `core/` (normalización, deduplicación, armado de lotes y tramos, esquemas).
 - Los tests no se modifican, relajan ni saltean para hacerlos pasar: se corrige el código. Si fallan tras 3 intentos, detente y avisa.
 - Única excepción: un cambio de requerimiento documentado en `Documents/decisiones.md` antes de tocar el test.
+
+## Ramas
+- Trabajar siempre en `develop`; `main` recibe `develop` al cerrar cada módulo. Nunca commitear directo en `main`.
 
 ## Documentación (`Documents/`)
 - Todo en español; el código, los identificadores y los commits, en inglés.

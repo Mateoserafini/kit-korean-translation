@@ -9,3 +9,4 @@ novelas/
 # Seguimiento temporal de trabajo grande
 odd/
 Thumbs.db
+*.tsbuildinfo

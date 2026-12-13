@@ -2,8 +2,8 @@
 
 ## 1. Tecnología
 
-- **Escritorio:** Electron con electron-vite (procesos `main`, `preload` y `renderer`).
-- **Interfaz:** React 18, TypeScript estricto, Tailwind y shadcn/ui. Tema oscuro. Diseño guiado con la skill `hallmark` y maquetas previas en gentle-design.
+- **Escritorio:** Electron 45 con electron-vite 6 y Vite 8 (procesos `main`, `preload` y `renderer`, salida ESM).
+- **Interfaz:** React 19, TypeScript 6 estricto, Tailwind y shadcn/ui. Tema oscuro. Diseño guiado con la skill `hallmark` y maquetas previas en gentle-design.
 - **Validación:** Zod.
 - **Tests:** Vitest. Más adelante, Playwright para los flujos de la interfaz.
 - **Calidad:** ESLint, Prettier y GitHub Actions (lint, typecheck y test en cada push).

@@ -1,5 +1,15 @@
 # Decisiones
 
+## 2026-12-13: Sesión 0b, módulo M0 (base)
+
+- **Implementación por módulos (M0 a M7)**, cada uno aceptado por el usuario antes de seguir. Ver `pendientes.md`.
+- **Ramas:** se trabaja en `develop`; `main` recibe `develop` al cerrar cada módulo.
+- **Versiones instaladas:** Electron 45, electron-vite 6, Vite 8, React 19, TypeScript 6, Tailwind 4, Vitest 5, ESLint 10. `spec.md` se actualizó de React 18 a 19.
+- **TypeScript 6** declara obsoleto `baseUrl`; los alias usan rutas relativas (`./src/...`).
+- **npm 12** bloquea los scripts de instalación: `electron` quedó aprobado en `allowScripts` dentro de `package.json`.
+- **shadcn/ui** pasa a M1, junto con las maquetas.
+- **Continuidad:** desde M1 se trabaja abriendo un workspace nuevo en `C:\dev\proyectos\kit-korean-translation`, no desde `nexus-translator`.
+
 ## 2026-12-13: Sesión 0, planificación
 
 - **Repo nuevo desde cero** (`kit-korean-translation`, público, MIT). `nexus-translator` queda solo como referencia.
