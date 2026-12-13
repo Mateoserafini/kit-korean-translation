@@ -2,7 +2,7 @@
 
 ## Problema
 
-Releer *Infinity Mage* (1277 capítulos en coreano) bien traducida exige un glosario consistente. El sistema anterior (`nexus-translator`) tenía estos problemas:
+Releer _Infinity Mage_ (1277 capítulos en coreano) bien traducida exige un glosario consistente. El sistema anterior (`nexus-translator`) tenía estos problemas:
 
 - **Faltaban personajes.** Le pedía al modelo que reescribiera todo el glosario acumulado con un límite de salida de 8192 tokens. La respuesta se cortaba y nadie lo detectaba.
 - **Había duplicados.** Las entidades se comparaban por el hangul exacto, sin partículas, variantes ni alias.

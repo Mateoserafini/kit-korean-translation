@@ -1,11 +1,11 @@
 # Documents
 
-| Archivo | Contenido | Cuándo se actualiza |
-|---|---|---|
-| `intent.md` | Problema, objetivo, alcance y lo que queda afuera | Cuando cambia la visión |
-| `spec.md` | Tecnología, datos, extracción, bucle, interfaz, costo y fases | Antes de implementar algo que cambie lo descrito |
-| `decisiones.md` | Historial de decisiones por sesión, la más nueva arriba | Al cerrar cada sesión |
-| `pendientes.md` | Lo que falta, por prioridad | Al resolver o descubrir un pendiente |
+| Archivo         | Contenido                                                     | Cuándo se actualiza                              |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------ |
+| `intent.md`     | Problema, objetivo, alcance y lo que queda afuera             | Cuando cambia la visión                          |
+| `spec.md`       | Tecnología, datos, extracción, bucle, interfaz, costo y fases | Antes de implementar algo que cambie lo descrito |
+| `decisiones.md` | Historial de decisiones por sesión, la más nueva arriba       | Al cerrar cada sesión                            |
+| `pendientes.md` | Lo que falta, por prioridad                                   | Al resolver o descubrir un pendiente             |
 
 Reglas:
 

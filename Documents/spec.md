@@ -119,15 +119,15 @@ extraer tramo N → revisar en pantalla → aprobar / editar / fusionar / descar
 
 Cada fase va en commits chicos (unas 400 líneas como máximo), con sus tests y su documentación.
 
-| Fase | Contenido | Cuándo está lista |
-|---|---|---|
-| **F0** Arranque y diseño | electron-vite, TypeScript, Tailwind, shadcn/ui, ESLint, Prettier, Vitest, GitHub Actions, `.bat` de arranque, instalar `hallmark`, maquetas de Bucle, Lotes y Entidades | El CI pasa, la app abre con el `.bat` y hay maqueta elegida |
-| **F1** Dominio y datos | Esquemas Zod, registro de entidades, fotos de lote, plan de tramos por número de capítulo, guía de estilo inicial, gestión de varias novelas | Tests en verde de esquemas, numeración y tramos |
-| **F2** Cliente de Gemini | Esquema JSON, `finishReason`, reintentos, `safeStorage`, log de tokens y costo, prueba de humo con un tramo real | Un tramo real devuelve JSON válido y su costo queda registrado |
-| **F3** Motor de extracción | Escaneo local, prompt de solo novedades, normalización, deduplicación, clasificación | Tests de deduplicación con casos reales; tramos 1 y 2 sin duplicados |
-| **F4** Bucle interactivo | Pantalla de revisión, atajos, pre-extracción, pausa y retomar | El lote 1 se recorre completo desde la app |
-| **F5** Lotes y exportación | Cerrar lote, vista de lotes, tabla de entidades, exportación | El lote 1 cerrado y exportado; comparado contra el `glossary_batch_01.json` viejo |
-| **F6** Publicación | README completo con capturas, guía de uso, CONTRIBUTING, primera versión | Repo listo para mostrar |
+| Fase                       | Contenido                                                                                                                                                               | Cuándo está lista                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **F0** Arranque y diseño   | electron-vite, TypeScript, Tailwind, shadcn/ui, ESLint, Prettier, Vitest, GitHub Actions, `.bat` de arranque, instalar `hallmark`, maquetas de Bucle, Lotes y Entidades | El CI pasa, la app abre con el `.bat` y hay maqueta elegida                       |
+| **F1** Dominio y datos     | Esquemas Zod, registro de entidades, fotos de lote, plan de tramos por número de capítulo, guía de estilo inicial, gestión de varias novelas                            | Tests en verde de esquemas, numeración y tramos                                   |
+| **F2** Cliente de Gemini   | Esquema JSON, `finishReason`, reintentos, `safeStorage`, log de tokens y costo, prueba de humo con un tramo real                                                        | Un tramo real devuelve JSON válido y su costo queda registrado                    |
+| **F3** Motor de extracción | Escaneo local, prompt de solo novedades, normalización, deduplicación, clasificación                                                                                    | Tests de deduplicación con casos reales; tramos 1 y 2 sin duplicados              |
+| **F4** Bucle interactivo   | Pantalla de revisión, atajos, pre-extracción, pausa y retomar                                                                                                           | El lote 1 se recorre completo desde la app                                        |
+| **F5** Lotes y exportación | Cerrar lote, vista de lotes, tabla de entidades, exportación                                                                                                            | El lote 1 cerrado y exportado; comparado contra el `glossary_batch_01.json` viejo |
+| **F6** Publicación         | README completo con capturas, guía de uso, CONTRIBUTING, primera versión                                                                                                | Repo listo para mostrar                                                           |
 
 Reparto sugerido: sesión 1 = F0 y F1 · sesión 2 = F2 y F3 · sesión 3 = F4 y F5.
 
