@@ -146,6 +146,7 @@ function reclassify(
         hangul: c.hangul,
         nameEs: c.nameEs,
         type: c.type,
+        ...(c.hangulVariants !== undefined && { hangulVariants: c.hangulVariants }),
         ...(c.fullNameEs !== undefined && { fullNameEs: c.fullNameEs }),
         ...(c.translationType !== undefined && { translationType: c.translationType }),
         role: c.role,
@@ -237,8 +238,15 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
 
   const getPlan = async (): Promise<ChapterPlan> => (plan ??= await listChapters(novelDir));
 
+  /** Reviewing the last chunk of a batch with nothing pending has nothing left to review: it awaits the close. */
+  async function settle(s: LoopState): Promise<LoopState> {
+    if (s.phase !== 'reviewing' || s.candidates.length > 0) return s;
+    if (nextInBatch(await getPlan(), s) !== null) return s;
+    return { ...s, phase: 'awaiting-close', preExtracted: null };
+  }
+
   async function setState(next: LoopState): Promise<void> {
-    state = normalize(await writeReviewState(novelDir, next));
+    state = normalize(await writeReviewState(novelDir, await settle(next)));
     notify();
   }
 
@@ -501,7 +509,9 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       if (s.phase === 'idle') await setState({ ...s, phase: 'extracting' });
       launch({ batchId: s.batchId, chunkId: s.chunkId });
     } else if (s.phase === 'reviewing') {
-      await maybeSchedulePre();
+      const settled = await settle(s);
+      if (settled !== s) await setState(settled);
+      else await maybeSchedulePre();
     }
     notify();
     return buildStatus();

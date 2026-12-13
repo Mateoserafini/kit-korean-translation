@@ -477,6 +477,99 @@ describe('resume', () => {
   });
 });
 
+describe('automatic awaiting-close', () => {
+  const toLastChunk = async (e: ReviewEngine) => {
+    await e.start();
+    await e.whenIdle();
+    for (let i = 0; i < 2; i++) {
+      await e.next();
+      await e.whenIdle();
+    }
+  };
+
+  it.each(['discard', 'approve', 'merge'] as const)(
+    '%s of the last candidate of the last chunk goes to awaiting-close',
+    async (action) => {
+      handler = (_r, ch) => (ch[0] === 5 ? extraction(newEntity('아르핀', 'Arpin', 5)) : empty);
+      const e = await setup();
+      await toLastChunk(e);
+      const s0 = await state(e);
+      expect(s0).toMatchObject({ chunkId: 3, phase: 'reviewing' });
+      const id = s0.candidates[0]!.id;
+      if (action === 'discard') await e.discard(id);
+      else if (action === 'approve') await e.approve(id);
+      else await e.merge(id, 'ent-1');
+      const s = await state(e);
+      expect(s).toMatchObject({ chunkId: 3, phase: 'awaiting-close', preExtracted: null });
+      expect(s.candidates).toEqual([]);
+      expect(await readReviewState(dir)).toEqual(s);
+    },
+  );
+
+  it('the last candidate of a non-last chunk stays reviewing until next()', async () => {
+    handler = (_r, ch) => (ch[0] === 1 ? extraction(newEntity('아르핀', 'Arpin', 1)) : empty);
+    const e = await setup();
+    await e.start();
+    await e.whenIdle();
+    await e.discard((await state(e)).candidates[0]!.id);
+    expect(await state(e)).toMatchObject({ chunkId: 1, phase: 'reviewing', candidates: [] });
+    await e.next();
+    expect(await state(e)).toMatchObject({ chunkId: 2 });
+  });
+
+  it('a zero-candidate extraction of the last chunk goes to awaiting-close', async () => {
+    const e = await setup();
+    await toLastChunk(e);
+    expect(await state(e)).toMatchObject({
+      chunkId: 3,
+      phase: 'awaiting-close',
+      preExtracted: null,
+    });
+    await expect(e.next()).rejects.toThrow(/awaiting-close/);
+  });
+
+  it('start() moves an already stored stuck state to awaiting-close and the batch can be closed', async () => {
+    await setup();
+    await writeFile(
+      join(dir, '.nexus', 'review-state.json'),
+      JSON.stringify({
+        batchId: 1,
+        chunkId: 3,
+        candidates: [],
+        preExtracted: null,
+        phase: 'reviewing',
+        reviewedCount: 39,
+      }),
+    );
+    const again = engineFor();
+    await again.start();
+    await again.whenIdle();
+    expect(await state(again)).toMatchObject({
+      batchId: 1,
+      chunkId: 3,
+      phase: 'awaiting-close',
+      reviewedCount: 39,
+    });
+    expect(await readReviewState(dir)).toMatchObject({ phase: 'awaiting-close' });
+    expect(calls).toEqual([]);
+    await again.closeBatch({ summary: 's', roles: [] });
+    await again.whenIdle(); // closing launches the next batch's extraction in background
+    expect(await readBatch(dir, 1)).toMatchObject({ status: 'closed' });
+  });
+
+  it('reclassify keeps the variants of a pre-extracted candidate', async () => {
+    handler = (_r, ch) =>
+      ch[0] === 3
+        ? extraction(newEntity('아르핀', 'Arpin', 3, { hangulVariants: ['오젠트 아르핀'] }))
+        : empty;
+    const e = await setup();
+    await e.start();
+    await e.whenIdle();
+    await e.next();
+    expect((await state(e)).candidates[0]).toMatchObject({ hangulVariants: ['오젠트 아르핀'] });
+  });
+});
+
 describe('close batch', () => {
   async function toAwaitingClose(): Promise<ReviewEngine> {
     handler = (_r, ch) =>
@@ -489,7 +582,7 @@ describe('close batch', () => {
     await e.start();
     await e.whenIdle();
     await e.approve((await state(e)).candidates[0]!.id);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       await e.next();
       await e.whenIdle();
     }
@@ -578,7 +671,7 @@ describe('close batch', () => {
     const e = await toAwaitingClose();
     await e.closeBatch({ summary: 's', roles: [] });
     await e.whenIdle();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       await e.next();
       await e.whenIdle();
     }
