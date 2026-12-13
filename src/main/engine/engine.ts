@@ -1,0 +1,668 @@
+import {
+  applySeen,
+  approveCandidate,
+  batchSummaryResponseSchema,
+  BatchSummaryResult,
+  buildBatchSummaryPrompt,
+  buildExtractionPrompt,
+  CandidateEdits,
+  BatchCloseInput,
+  classifyCandidates,
+  discardCandidate,
+  ExtractionResult,
+  extractionResponseSchema,
+  mergeCandidate,
+  scanChunk,
+  toBatchEntry,
+  toRunLog,
+  type BatchSnapshot,
+  type Candidate,
+  type ChapterPlan,
+  type ChunkRef,
+  type EntityRegistry,
+  type PlannedBatch,
+  type PlannedChunk,
+  type ReviewState,
+  type RunLog,
+} from '@core/index';
+import type { GeminiResult } from '@core/index';
+import type { GenerateRequest } from '../gemini/client';
+import {
+  appendRun,
+  listBatches,
+  listChapters,
+  listRuns,
+  readBatch,
+  readChapter,
+  readEntities,
+  readProjectConfig,
+  readReviewState,
+  readStyleGuide,
+  writeBatch,
+  writeEntities,
+  writeReviewState,
+} from '../storage';
+import type { LoopState, ReviewStatus, Totals } from './types';
+
+export interface EngineDeps {
+  /** Folder of the novel (the one that holds `.nexus/`). */
+  novelDir: string;
+  /** Gemini call; injected so the engine is testable with a fake. */
+  generate: <T>(req: GenerateRequest<T>) => Promise<GeminiResult<T>>;
+  now?: () => number;
+  /** Called after every change the renderer may want to show. */
+  onUpdate?: (status: ReviewStatus) => void;
+}
+
+export interface ReviewEngine {
+  status(): Promise<ReviewStatus>;
+  /** Starts the loop at the first open batch, or resumes (un-pauses) from the saved state. */
+  start(): Promise<ReviewStatus>;
+  /** Stops scheduling new calls; an in-flight one may finish and is stored. */
+  pause(): Promise<ReviewStatus>;
+  approve(candidateId: string, edits?: CandidateEdits): Promise<ReviewStatus>;
+  merge(candidateId: string, intoEntityId: string): Promise<ReviewStatus>;
+  discard(candidateId: string): Promise<ReviewStatus>;
+  /** Moves to the next chunk (only with no pending candidates), or to `awaiting-close` after the last one. */
+  next(): Promise<ReviewStatus>;
+  /** Re-runs the current chunk after an error. */
+  retry(): Promise<ReviewStatus>;
+  /** Small Gemini call that drafts the summary of the batch awaiting close. */
+  summaryDraft(): Promise<string>;
+  closeBatch(input: BatchCloseInput): Promise<ReviewStatus>;
+  /** Resolves when no Gemini call is in flight and the queue is drained (for tests and shutdown). */
+  whenIdle(): Promise<void>;
+}
+
+const sameChunk = (a: ChunkRef, b: ChunkRef) => a.batchId === b.batchId && a.chunkId === b.chunkId;
+const keyOf = (r: ChunkRef) => `${r.batchId}:${r.chunkId}`;
+const zero = (): Totals => ({ inputTokens: 0, outputTokens: 0, costUsd: 0 });
+
+function sum(runs: readonly RunLog[]): Totals {
+  const t = zero();
+  for (const r of runs) {
+    t.inputTokens += r.inputTokens;
+    t.outputTokens += r.outputTokens;
+    t.costUsd += r.costUsd;
+  }
+  return t;
+}
+
+function locate(plan: ChapterPlan, ref: ChunkRef): { batch: PlannedBatch; chunk: PlannedChunk } {
+  const batch = plan.batches.find((b) => b.id === ref.batchId);
+  const chunk = batch?.chunks.find((c) => c.id === ref.chunkId);
+  if (!batch || !chunk) {
+    throw new Error(`Chunk ${ref.batchId}.${ref.chunkId} is not in the chapter plan`);
+  }
+  return { batch, chunk };
+}
+
+/** The chunk after `ref` inside the same batch, or null when `ref` is the last one (batches are never crossed). */
+function nextInBatch(plan: ChapterPlan, ref: ChunkRef): ChunkRef | null {
+  const { batch } = locate(plan, ref);
+  const next = batch.chunks.find((c) => c.id === ref.chunkId + 1);
+  return next ? { batchId: batch.id, chunkId: next.id } : null;
+}
+
+const normalize = (s: ReviewState): LoopState => ({
+  ...s,
+  phase: s.phase ?? 'idle',
+  reviewedCount: s.reviewedCount ?? 0,
+});
+
+function withoutError(s: LoopState): LoopState {
+  const { error: _error, ...rest } = s;
+  void _error;
+  return rest;
+}
+
+/**
+ * Candidates pre-extracted while the previous chunk was in review were classified against an older registry.
+ * Re-classifies the ones that came from `newEntities` (new / possible-duplicate) so an entity approved in the
+ * meantime does not get created twice. `match` candidates already point at an existing entity.
+ */
+function reclassify(
+  candidates: readonly Candidate[],
+  registry: EntityRegistry,
+  chunkChapters: number[],
+): Candidate[] {
+  const fresh = candidates.filter((c) => c.classification !== 'match');
+  if (fresh.length === 0) return [...candidates];
+  const result = classifyCandidates(
+    {
+      newEntities: fresh.map((c) => ({
+        hangul: c.hangul,
+        nameEs: c.nameEs,
+        type: c.type,
+        ...(c.fullNameEs !== undefined && { fullNameEs: c.fullNameEs }),
+        ...(c.translationType !== undefined && { translationType: c.translationType }),
+        role: c.role,
+        description: c.description,
+        quotes: c.quotes,
+      })),
+      newVariants: [],
+      updatedRoles: [],
+    },
+    registry,
+    { chunkChapters },
+  );
+  const byId = new Map(result.map((c) => [c.id, c]));
+  return candidates.map((c) => (c.classification === 'match' ? c : (byId.get(c.id) ?? c)));
+}
+
+interface Prepared {
+  request: GenerateRequest<ExtractionResult>;
+  model: string;
+  chunkInfo: RunLog['chunk'];
+  chunkChapters: number[];
+}
+
+export function createReviewEngine(deps: EngineDeps): ReviewEngine {
+  const { novelDir, generate } = deps;
+  const now = deps.now ?? Date.now;
+
+  let state: LoopState | null | undefined; // undefined = not loaded yet
+  let runs: RunLog[] | undefined;
+  let plan: ChapterPlan | undefined;
+  let paused = false;
+  const inflight = new Map<string, Promise<void>>();
+  const preAttempted = new Set<string>();
+
+  // Every mutation (actions, run logs, registry/state writes, pre-extraction results) goes through one queue.
+  let tail: Promise<unknown> = Promise.resolve();
+  function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const result = tail.then(fn);
+    tail = result.catch(() => undefined);
+    return result;
+  }
+
+  function buildStatus(): ReviewStatus {
+    const all = runs ?? [];
+    const position = state ? { batchId: state.batchId, chunkId: state.chunkId } : null;
+    let chunk: ReviewStatus['chunk'] = null;
+    let chunksInBatch = 0;
+    let preExtracting = false;
+    if (position && plan) {
+      const batch = plan.batches.find((b) => b.id === position.batchId);
+      const c = batch?.chunks.find((x) => x.id === position.chunkId);
+      if (c) chunk = { fromChapter: c.fromChapter, toChapter: c.toChapter };
+      chunksInBatch = batch?.chunks.length ?? 0;
+      const next = batch?.chunks.find((x) => x.id === position.chunkId + 1);
+      preExtracting =
+        next !== undefined && inflight.has(keyOf({ batchId: position.batchId, chunkId: next.id }));
+    }
+    return {
+      state: state ?? null,
+      paused,
+      chunk,
+      batchCount: plan?.batches.length ?? 0,
+      chunksInBatch,
+      pendingCount: state?.candidates.length ?? 0,
+      preExtracting,
+      totals: {
+        chunk: position ? sum(all.filter((r) => sameChunk(r.chunk, position))) : zero(),
+        total: sum(all),
+      },
+    };
+  }
+
+  function notify(): void {
+    try {
+      deps.onUpdate?.(buildStatus());
+    } catch {
+      // a broken listener must never break the loop
+    }
+  }
+
+  async function load(): Promise<void> {
+    if (state === undefined) {
+      const stored = await readReviewState(novelDir);
+      state = stored && normalize(stored);
+    }
+    runs ??= await listRuns(novelDir);
+    plan ??= await listChapters(novelDir);
+  }
+
+  const getPlan = async (): Promise<ChapterPlan> => (plan ??= await listChapters(novelDir));
+
+  async function setState(next: LoopState): Promise<void> {
+    state = normalize(await writeReviewState(novelDir, next));
+    notify();
+  }
+
+  function requireState(): LoopState {
+    if (!state) throw new Error('The review loop has not been started');
+    return state;
+  }
+
+  // ---- extraction -------------------------------------------------------
+
+  async function prepare(ref: ChunkRef): Promise<Prepared> {
+    const { chunk } = locate(await getPlan(), ref);
+    const chapters = [];
+    for (const c of chunk.chapters) {
+      chapters.push({ number: c.number, text: await readChapter(novelDir, c.number) });
+    }
+    const scan = scanChunk(chapters, await readEntities(novelDir));
+    const registry = applySeen(await readEntities(novelDir), scan);
+    await writeEntities(novelDir, registry);
+    const [styleGuide, config, snapshot] = await Promise.all([
+      readStyleGuide(novelDir),
+      readProjectConfig(novelDir),
+      readBatch(novelDir, ref.batchId),
+    ]);
+    const prompt = buildExtractionPrompt({
+      styleGuide,
+      registry,
+      presentEntityIds: scan.map((h) => h.entityId),
+      ...(snapshot && { batchSnapshot: snapshot }),
+      chapters,
+    });
+    return {
+      model: config.model,
+      chunkInfo: { ...ref, fromChapter: chunk.fromChapter, toChapter: chunk.toChapter },
+      chunkChapters: chunk.chapters.map((c) => c.number),
+      request: {
+        model: config.model,
+        systemInstruction: prompt.systemInstruction,
+        prompt: prompt.userContent,
+        responseSchema: extractionResponseSchema,
+        zodSchema: ExtractionResult,
+      },
+    };
+  }
+
+  async function logRun(
+    result: GeminiResult<unknown>,
+    info: { chunk: RunLog['chunk']; model: string; startedAt: string },
+  ): Promise<void> {
+    const { id: _id, ...entry } = toRunLog(result, { id: 1, ...info });
+    void _id;
+    runs ??= await listRuns(novelDir);
+    runs.push(await appendRun(novelDir, entry));
+  }
+
+  /** Applies a finished extraction: current chunk, pre-extracted next chunk, or stale (logged only). */
+  async function applyExtraction(
+    ref: ChunkRef,
+    prepared: Prepared,
+    result: GeminiResult<ExtractionResult>,
+    startedAt: string,
+  ): Promise<void> {
+    await logRun(result, { chunk: prepared.chunkInfo, model: prepared.model, startedAt });
+    const s = requireState();
+    const isCurrent = sameChunk(s, ref) && s.phase === 'extracting';
+    const next = s.phase === 'reviewing' ? nextInBatch(await getPlan(), s) : null;
+    const isPre = !isCurrent && next !== null && sameChunk(next, ref) && s.preExtracted === null;
+    if (!isCurrent && !isPre) return;
+
+    if (!result.ok) {
+      // a failed call is never a partial success; a failed pre-extraction just stays absent
+      if (isCurrent) await setState({ ...s, candidates: [], phase: 'error', error: result.error });
+      else notify();
+      return;
+    }
+    const candidates = classifyCandidates(result.data, await readEntities(novelDir), {
+      chunkChapters: prepared.chunkChapters,
+    });
+    if (isCurrent) {
+      await setState({ ...withoutError(s), candidates, phase: 'reviewing', reviewedCount: 0 });
+      await maybeSchedulePre();
+    } else {
+      await setState({ ...s, preExtracted: { ...ref, candidates } });
+    }
+  }
+
+  async function failCurrent(ref: ChunkRef, message: string): Promise<void> {
+    const s = state;
+    if (s && sameChunk(s, ref) && s.phase === 'extracting') {
+      await setState({ ...s, candidates: [], phase: 'error', error: message });
+    }
+  }
+
+  async function runExtraction(ref: ChunkRef): Promise<void> {
+    let prepared: Prepared;
+    try {
+      prepared = await enqueue(() => prepare(ref));
+    } catch (e) {
+      await enqueue(() => failCurrent(ref, e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    const startedAt = new Date(now()).toISOString();
+    const t0 = now();
+    let result: GeminiResult<ExtractionResult>;
+    try {
+      result = await generate(prepared.request);
+    } catch (e) {
+      result = {
+        ok: false,
+        error: e instanceof Error ? e.message : String(e),
+        durationMs: now() - t0,
+      };
+    }
+    try {
+      await enqueue(() => applyExtraction(ref, prepared, result, startedAt));
+    } catch (e) {
+      await enqueue(() => failCurrent(ref, e instanceof Error ? e.message : String(e)));
+    }
+  }
+
+  /** Starts a background extraction of `ref` unless paused or one is already in flight for that chunk. */
+  function launch(ref: ChunkRef): void {
+    const key = keyOf(ref);
+    if (paused || inflight.has(key)) return;
+    const p = runExtraction(ref)
+      .catch(() => undefined)
+      .finally(() => {
+        inflight.delete(key);
+        notify();
+      });
+    inflight.set(key, p);
+  }
+
+  /** While the current chunk is in review, extract exactly one next chunk (once per chunk). */
+  async function maybeSchedulePre(): Promise<void> {
+    const s = state;
+    if (paused || !s || s.phase !== 'reviewing' || s.preExtracted !== null) return;
+    const next = nextInBatch(await getPlan(), s);
+    if (!next || preAttempted.has(keyOf(next)) || inflight.has(keyOf(next))) return;
+    preAttempted.add(keyOf(next));
+    launch(next);
+  }
+
+  // ---- review actions ---------------------------------------------------
+
+  function pending(candidateId: string): { s: LoopState; candidate: Candidate } {
+    const s = requireState();
+    const candidate =
+      s.phase === 'reviewing' ? s.candidates.find((c) => c.id === candidateId) : undefined;
+    if (!candidate) throw new Error(`Unknown candidate: ${candidateId}`);
+    return { s, candidate };
+  }
+
+  async function openSnapshot(batchId: number): Promise<BatchSnapshot> {
+    const stored = await readBatch(novelDir, batchId);
+    if (stored) {
+      if (stored.status === 'closed') throw new Error(`Batch ${batchId} is closed`);
+      return stored;
+    }
+    const batch = (await getPlan()).batches.find((b) => b.id === batchId);
+    if (!batch) throw new Error(`Batch ${batchId} is not in the chapter plan`);
+    return {
+      batchId,
+      fromChapter: batch.fromChapter,
+      toChapter: batch.toChapter,
+      status: 'open',
+      summary: '',
+      entries: [],
+      newEntityIds: [],
+    };
+  }
+
+  /** Registry, open snapshot and state are written in that order; the candidate leaves the list last. */
+  async function resolve(
+    s: LoopState,
+    candidate: Candidate,
+    entityId: string,
+    registry: EntityRegistry,
+    isNewEntity: boolean,
+  ): Promise<ReviewStatus> {
+    const snapshot = await openSnapshot(s.batchId);
+    const previous = snapshot.entries.find((e) => e.entityId === entityId);
+    const entry = toBatchEntry(candidate, entityId, previous);
+    await writeEntities(novelDir, registry);
+    await writeBatch(novelDir, {
+      ...snapshot,
+      entries: previous
+        ? snapshot.entries.map((e) => (e.entityId === entityId ? entry : e))
+        : [...snapshot.entries, entry],
+      newEntityIds:
+        isNewEntity && !snapshot.newEntityIds.includes(entityId)
+          ? [...snapshot.newEntityIds, entityId]
+          : snapshot.newEntityIds,
+    });
+    await setState({
+      ...s,
+      candidates: discardCandidate(s.candidates, candidate.id),
+      reviewedCount: s.reviewedCount + 1,
+    });
+    return buildStatus();
+  }
+
+  async function approveLocked(candidateId: string, rawEdits: unknown): Promise<ReviewStatus> {
+    const edits = CandidateEdits.parse(rawEdits ?? {});
+    const { s, candidate } = pending(candidateId);
+    const edited: Candidate = { ...candidate, ...edits };
+    const { registry, entityId } = approveCandidate(await readEntities(novelDir), edited);
+    return resolve(s, edited, entityId, registry, candidate.classification !== 'match');
+  }
+
+  async function mergeLocked(candidateId: string, intoEntityId: string): Promise<ReviewStatus> {
+    const { s, candidate } = pending(candidateId);
+    const registry = mergeCandidate(await readEntities(novelDir), candidate, intoEntityId);
+    return resolve(s, candidate, intoEntityId, registry, false);
+  }
+
+  async function discardLocked(candidateId: string): Promise<ReviewStatus> {
+    const { s } = pending(candidateId);
+    await setState({
+      ...s,
+      candidates: discardCandidate(s.candidates, candidateId),
+      reviewedCount: s.reviewedCount + 1,
+    });
+    return buildStatus();
+  }
+
+  // ---- navigation -------------------------------------------------------
+
+  async function startLocked(): Promise<ReviewStatus> {
+    await load();
+    plan = await listChapters(novelDir);
+    paused = false;
+    const s = state;
+    if (!s) {
+      if (plan.batches.length === 0) throw new Error('No chapters found in the novel folder');
+      const closed = new Set(
+        (await listBatches(novelDir)).filter((b) => b.status === 'closed').map((b) => b.batchId),
+      );
+      const first = plan.batches.find((b) => !closed.has(b.id));
+      const last = plan.batches[plan.batches.length - 1]!;
+      const base = { candidates: [], preExtracted: null, reviewedCount: 0 };
+      if (!first) {
+        await setState({ batchId: last.id, chunkId: last.chunks.length, phase: 'done', ...base });
+      } else {
+        await setState({ batchId: first.id, chunkId: 1, phase: 'extracting', ...base });
+        launch({ batchId: first.id, chunkId: 1 });
+      }
+    } else if (s.phase === 'idle' || s.phase === 'extracting') {
+      // idle, or an extraction interrupted by a restart: run the current chunk again
+      if (s.phase === 'idle') await setState({ ...s, phase: 'extracting' });
+      launch({ batchId: s.batchId, chunkId: s.chunkId });
+    } else if (s.phase === 'reviewing') {
+      await maybeSchedulePre();
+    }
+    notify();
+    return buildStatus();
+  }
+
+  async function nextLocked(): Promise<ReviewStatus> {
+    const s = requireState();
+    if (s.phase !== 'reviewing') throw new Error(`Cannot advance while the phase is ${s.phase}`);
+    if (s.candidates.length > 0) {
+      throw new Error(`${s.candidates.length} pending candidates must be resolved first`);
+    }
+    const target = nextInBatch(await getPlan(), s);
+    if (!target) {
+      await setState({ ...s, phase: 'awaiting-close', preExtracted: null });
+      return buildStatus();
+    }
+    const pre = s.preExtracted;
+    if (pre && sameChunk(pre, target)) {
+      const { chunk } = locate(await getPlan(), target);
+      const candidates = reclassify(
+        pre.candidates,
+        await readEntities(novelDir),
+        chunk.chapters.map((c) => c.number),
+      );
+      await setState({
+        ...target,
+        candidates,
+        preExtracted: null,
+        phase: 'reviewing',
+        reviewedCount: 0,
+      });
+      await maybeSchedulePre();
+    } else {
+      await setState({
+        ...target,
+        candidates: [],
+        preExtracted: null,
+        phase: 'extracting',
+        reviewedCount: 0,
+      });
+      // an in-flight pre-extraction of this chunk is reused: its result lands as the current chunk
+      launch(target);
+    }
+    return buildStatus();
+  }
+
+  async function retryLocked(): Promise<ReviewStatus> {
+    const s = requireState();
+    if (s.phase !== 'error') throw new Error('Nothing to retry: the loop is not in error');
+    await setState({ ...withoutError(s), phase: 'extracting' });
+    launch({ batchId: s.batchId, chunkId: s.chunkId });
+    return buildStatus();
+  }
+
+  // ---- close batch ------------------------------------------------------
+
+  function requireAwaitingClose(): LoopState {
+    const s = requireState();
+    if (s.phase !== 'awaiting-close') {
+      throw new Error(`The batch cannot be closed: phase is ${s.phase}, expected awaiting-close`);
+    }
+    return s;
+  }
+
+  async function prepareSummary() {
+    const s = requireAwaitingClose();
+    const batch = await openSnapshot(s.batchId);
+    const [styleGuide, config, previous] = await Promise.all([
+      readStyleGuide(novelDir),
+      readProjectConfig(novelDir),
+      s.batchId > 1 ? readBatch(novelDir, s.batchId - 1) : null,
+    ]);
+    const prompt = buildBatchSummaryPrompt({
+      styleGuide,
+      registry: await readEntities(novelDir),
+      batch,
+      ...(previous?.summary && { previousSummary: previous.summary }),
+    });
+    return {
+      model: config.model,
+      chunkInfo: {
+        batchId: s.batchId,
+        chunkId: s.chunkId,
+        fromChapter: batch.fromChapter,
+        toChapter: batch.toChapter,
+      },
+      request: {
+        model: config.model,
+        systemInstruction: prompt.systemInstruction,
+        prompt: prompt.userContent,
+        responseSchema: batchSummaryResponseSchema,
+        zodSchema: BatchSummaryResult,
+      } satisfies GenerateRequest<BatchSummaryResult>,
+    };
+  }
+
+  async function closeLocked(input: BatchCloseInput): Promise<ReviewStatus> {
+    const s = requireAwaitingClose();
+    const stored = await readBatch(novelDir, s.batchId);
+    // already closed by an earlier attempt that crashed before the state was saved: only advance
+    if (stored?.status !== 'closed') {
+      const snapshot = await openSnapshot(s.batchId);
+      const edits = new Map(input.roles.map((r) => [r.entityId, r]));
+      for (const id of edits.keys()) {
+        if (!snapshot.entries.some((e) => e.entityId === id)) {
+          throw new Error(`Unknown entity in batch ${s.batchId}: ${id}`);
+        }
+      }
+      await writeBatch(novelDir, {
+        ...snapshot,
+        status: 'closed',
+        summary: input.summary,
+        entries: snapshot.entries.map((e) => {
+          const edit = edits.get(e.entityId);
+          return edit ? { ...e, role: edit.role, description: edit.description } : e;
+        }),
+      });
+    }
+    const nextBatch = (await getPlan()).batches.find((b) => b.id === s.batchId + 1);
+    const base = { candidates: [], preExtracted: null, reviewedCount: 0 };
+    if (!nextBatch) {
+      await setState({ ...withoutError(s), ...base, phase: 'done' });
+    } else {
+      await setState({ batchId: nextBatch.id, chunkId: 1, phase: 'extracting', ...base });
+      launch({ batchId: nextBatch.id, chunkId: 1 });
+    }
+    return buildStatus();
+  }
+
+  // ---- public API -------------------------------------------------------
+
+  const act = <T>(fn: () => Promise<T>): Promise<T> =>
+    enqueue(async () => {
+      await load();
+      return fn();
+    });
+
+  return {
+    status: () => act(async () => buildStatus()),
+    start: () => enqueue(startLocked),
+    pause: () =>
+      act(async () => {
+        paused = true;
+        notify();
+        return buildStatus();
+      }),
+    approve: (candidateId, edits) => act(() => approveLocked(candidateId, edits)),
+    merge: (candidateId, intoEntityId) => act(() => mergeLocked(candidateId, intoEntityId)),
+    discard: (candidateId) => act(() => discardLocked(candidateId)),
+    next: () => act(nextLocked),
+    retry: () => act(retryLocked),
+    async summaryDraft() {
+      const prepared = await act(prepareSummary);
+      const startedAt = new Date(now()).toISOString();
+      const t0 = now();
+      let result: GeminiResult<BatchSummaryResult>;
+      try {
+        result = await generate(prepared.request);
+      } catch (e) {
+        result = {
+          ok: false,
+          error: e instanceof Error ? e.message : String(e),
+          durationMs: now() - t0,
+        };
+      }
+      await enqueue(async () => {
+        await logRun(result, { chunk: prepared.chunkInfo, model: prepared.model, startedAt });
+        notify();
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result.data.summary;
+    },
+    closeBatch: (input) => act(() => closeLocked(BatchCloseInput.parse(input))),
+    async whenIdle() {
+      for (;;) {
+        const pendingCalls = [...inflight.values()];
+        if (pendingCalls.length === 0) {
+          await tail;
+          if (inflight.size === 0) return;
+          continue;
+        }
+        await Promise.all(pendingCalls);
+      }
+    },
+  };
+}

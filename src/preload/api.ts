@@ -5,7 +5,12 @@ import type {
   ProjectConfig,
   ReviewState,
   RunLog,
+  BatchCloseInput,
+  CandidateEdits,
 } from '@core/index';
+import type { ReviewStatus, ReviewUpdate } from '../main/engine/types';
+
+export type { ReviewStatus, ReviewUpdate };
 
 export interface NovelEntry {
   path: string;
@@ -13,7 +18,7 @@ export interface NovelEntry {
   lastOpenedAt: string;
 }
 
-/** Typed bridge exposed as `window.api`. Later modules add `gemini` and `review` groups. */
+/** Typed bridge exposed as `window.api`. */
 export interface KitApi {
   platform: string;
   novels: {
@@ -39,5 +44,27 @@ export interface KitApi {
     listRuns(novelDir: string): Promise<RunLog[]>;
     listChapters(novelDir: string): Promise<ChapterPlan>;
     readChapter(novelDir: string, chapter: number): Promise<string>;
+  };
+  gemini: {
+    hasKey(): Promise<boolean>;
+    /** The key travels renderer -> main only; it is stored with `safeStorage` and never sent back. */
+    saveKey(key: string): Promise<void>;
+    clearKey(): Promise<void>;
+  };
+  /** Review loop (spec §4). Every action resolves with the new status; changes are also pushed via `onUpdated`. */
+  review: {
+    status(novelDir: string): Promise<ReviewStatus>;
+    /** Starts the loop, or resumes it (un-pauses) from the saved state. */
+    start(novelDir: string): Promise<ReviewStatus>;
+    pause(novelDir: string): Promise<ReviewStatus>;
+    approve(novelDir: string, candidateId: string, edits?: CandidateEdits): Promise<ReviewStatus>;
+    merge(novelDir: string, candidateId: string, intoEntityId: string): Promise<ReviewStatus>;
+    discard(novelDir: string, candidateId: string): Promise<ReviewStatus>;
+    next(novelDir: string): Promise<ReviewStatus>;
+    retry(novelDir: string): Promise<ReviewStatus>;
+    summaryDraft(novelDir: string): Promise<string>;
+    closeBatch(novelDir: string, input: BatchCloseInput): Promise<ReviewStatus>;
+    /** Subscribes to `review:updated`; returns the unsubscribe function. */
+    onUpdated(callback: (update: ReviewUpdate) => void): () => void;
   };
 }

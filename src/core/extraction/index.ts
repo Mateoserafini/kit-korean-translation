@@ -4,3 +4,4 @@ export * from './distance';
 export * from './normalize';
 export * from './prompt';
 export * from './scan';
+export * from './summaryPrompt';

@@ -190,6 +190,62 @@ describe('callGemini', () => {
     expect(b.sleeps).toEqual([60000]);
   });
 
+  it('never retries sooner than the backoff, even with Retry-After: 0', async () => {
+    const a = setup([res(429, '', { 'retry-after': '0' }), res(200, okBody('{"a":"x"}'))]);
+    await callGemini(req, a.deps);
+    expect(a.sleeps).toEqual([2000]);
+    const b = setup([
+      res(503, ''),
+      res(429, '', { 'retry-after': '1' }),
+      res(200, okBody('{"a":"x"}')),
+    ]);
+    await callGemini(req, b.deps);
+    expect(b.sleeps).toEqual([2000, 4000]);
+  });
+
+  it('aborts a request that exceeds the timeout and retries it as a network error', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const sleeps: number[] = [];
+    let calls = 0;
+    const deps = {
+      fetch: ((_url, init) => {
+        calls++;
+        signals.push(init.signal);
+        if (calls === 2) return Promise.resolve(res(200, okBody('{"a":"x"}')));
+        return new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new Error('This operation was aborted')),
+          );
+        });
+      }) as FetchLike,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+      },
+      now: () => Date.now(),
+      timeoutMs: 20,
+    };
+    const r = await callGemini(req, deps);
+    expect(r.ok).toBe(true);
+    expect(calls).toBe(2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(sleeps).toEqual([2000]);
+  });
+
+  it('reports a timeout after the last attempt', async () => {
+    const deps = {
+      fetch: ((_url, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        })) as FetchLike,
+      sleep: async () => undefined,
+      now: () => Date.now(),
+      timeoutMs: 5,
+    };
+    const r = await callGemini(req, deps);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('timed out after 5 ms');
+  });
+
   it('never leaks the API key in error strings', async () => {
     const cases: (FetchResponse | Error)[][] = [
       [res(400, `invalid key ${KEY}`)],

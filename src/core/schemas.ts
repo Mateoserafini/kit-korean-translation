@@ -107,9 +107,24 @@ export const PreExtractedChunk = ChunkRef.extend({ candidates: z.array(Candidate
 export type PreExtractedChunk = z.infer<typeof PreExtractedChunk>;
 
 /** review-state.json: loop position, pending candidates and the pre-extracted next chunk. */
+export const ReviewPhase = z.enum([
+  'idle',
+  'extracting',
+  'reviewing',
+  'awaiting-close',
+  'done',
+  'error',
+]);
+export type ReviewPhase = z.infer<typeof ReviewPhase>;
+
 export const ReviewState = ChunkRef.extend({
   candidates: z.array(Candidate),
   preExtracted: PreExtractedChunk.nullable(),
+  /** Optional so files written before the loop engine stay readable; the engine reads absent as `idle` / 0. */
+  phase: ReviewPhase.optional(),
+  error: z.string().optional(),
+  /** Candidates already resolved (approved, merged or discarded) in the current chunk. */
+  reviewedCount: z.number().int().nonnegative().optional(),
 });
 export type ReviewState = z.infer<typeof ReviewState>;
 
@@ -213,3 +228,36 @@ export const extractionResponseSchema = {
   },
   required: ['newEntities', 'newVariants', 'updatedRoles'],
 } as const;
+
+/** Gemini output of the batch summary call (spec §4). */
+export const BatchSummaryResult = z.object({ summary: z.string().min(1) });
+export type BatchSummaryResult = z.infer<typeof BatchSummaryResult>;
+
+export const batchSummaryResponseSchema = {
+  type: 'object',
+  properties: { summary: str },
+  required: ['summary'],
+} as const;
+
+/** Edits the reviewer may apply to a candidate before approving it. */
+export const CandidateEdits = z
+  .object({
+    nameEs: z.string().min(1),
+    fullNameEs: z.string().min(1),
+    type: EntityType,
+    translationType: TranslationType,
+    role: z.string(),
+    description: z.string(),
+  })
+  .partial()
+  .strict();
+export type CandidateEdits = z.infer<typeof CandidateEdits>;
+
+/** What the user confirms in "Cerrar lote": the summary and the reviewed roles of the batch (spec §4). */
+export const BatchCloseInput = z.object({
+  summary: z.string(),
+  roles: z.array(
+    z.object({ entityId: z.string().min(1), role: z.string(), description: z.string() }),
+  ),
+});
+export type BatchCloseInput = z.infer<typeof BatchCloseInput>;

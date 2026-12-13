@@ -14,5 +14,10 @@
       "@core/*": ["./src/core/*"]
     }
   },
-  "include": ["./src/renderer/src/**/*", "src/preload/index.ts", "src/core/**/*"]
+  "include": [
+    "./src/renderer/src/**/*",
+    "src/preload/api.ts",
+    "src/main/engine/types.ts",
+    "src/core/**/*"
+  ]
 }

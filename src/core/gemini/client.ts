@@ -6,6 +6,7 @@ export const DEFAULT_MAX_OUTPUT_TOKENS = 65536;
 export const MAX_ATTEMPTS = 5;
 export const BASE_DELAY_MS = 2000;
 export const MAX_RETRY_DELAY_MS = 60_000;
+export const REQUEST_TIMEOUT_MS = 180_000;
 
 export interface FetchResponse {
   ok: boolean;
@@ -15,13 +16,15 @@ export interface FetchResponse {
 }
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<FetchResponse>;
 
 export interface GeminiDeps {
   fetch: FetchLike;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
+  /** Per-request timeout; a timed-out attempt is retried like a network error. */
+  timeoutMs?: number;
 }
 
 export interface GeminiRequest<T> {
@@ -52,10 +55,9 @@ export function stripNulls(value: unknown): unknown {
 function retryDelayMs(attempt: number, retryAfter: string | null): number {
   const backoff = BASE_DELAY_MS * 2 ** (attempt - 1);
   const seconds = retryAfter === null ? NaN : Number(retryAfter);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
-  }
-  return Math.min(backoff, MAX_RETRY_DELAY_MS);
+  // Retry-After can only lengthen the wait: `Retry-After: 0` must not turn into an immediate retry.
+  const serverDelay = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 0;
+  return Math.min(Math.max(serverDelay, backoff), MAX_RETRY_DELAY_MS);
 }
 
 interface UsageMetadata {
@@ -114,8 +116,20 @@ export async function callGemini<T>(
   for (let attempt = 1; ; attempt++) {
     let retryAfter: string | null = null;
     let failure: string;
+    const timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     try {
-      const res = await deps.fetch(url, { method: 'POST', headers, body });
+      const res = await deps.fetch(url, {
+        method: 'POST',
+        headers,
+        body,
+        signal: controller.signal,
+      });
       const resText = await res.text();
       if (res.ok) {
         text = resText;
@@ -125,7 +139,11 @@ export async function callGemini<T>(
       failure = `HTTP ${res.status}: ${resText.slice(0, 300)}`;
       if (res.status !== 429 && res.status < 500) return fail(failure);
     } catch (e) {
-      failure = `Network error: ${e instanceof Error ? e.message : 'unknown'}`;
+      failure = timedOut
+        ? `Network error: request timed out after ${timeoutMs} ms`
+        : `Network error: ${e instanceof Error ? e.message : 'unknown'}`;
+    } finally {
+      clearTimeout(timer);
     }
     if (attempt >= MAX_ATTEMPTS) return fail(`${failure} (after ${attempt} attempts)`);
     await deps.sleep(retryDelayMs(attempt, retryAfter));

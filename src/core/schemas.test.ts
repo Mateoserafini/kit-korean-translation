@@ -6,8 +6,10 @@ import {
   EntityRegistry,
   ExtractionResult,
   ProjectConfig,
+  BatchSummaryResult,
   ReviewState,
   RunLog,
+  batchSummaryResponseSchema,
   extractionResponseSchema,
 } from './schemas';
 
@@ -113,6 +115,32 @@ describe('Candidate / ReviewState', () => {
       }).success,
     ).toBe(true);
     expect(ReviewState.safeParse({ ...base, preExtracted: { batchId: 1 } }).success).toBe(false);
+  });
+});
+
+describe('ReviewState loop fields', () => {
+  const old = { batchId: 1, chunkId: 2, candidates: [], preExtracted: null };
+  it('still parses a file written before the loop fields existed, unchanged', () => {
+    expect(ReviewState.parse(old)).toEqual(old);
+  });
+  it('accepts every phase and an error message', () => {
+    for (const phase of ['idle', 'extracting', 'reviewing', 'awaiting-close', 'done', 'error']) {
+      expect(
+        ReviewState.safeParse({ ...old, phase, error: 'boom', reviewedCount: 3 }).success,
+      ).toBe(true);
+    }
+  });
+  it('rejects an unknown phase and a negative count', () => {
+    expect(ReviewState.safeParse({ ...old, phase: 'paused' }).success).toBe(false);
+    expect(ReviewState.safeParse({ ...old, reviewedCount: -1 }).success).toBe(false);
+  });
+});
+
+describe('BatchSummaryResult', () => {
+  it('requires a summary and agrees with the response schema', () => {
+    expect(BatchSummaryResult.safeParse({ summary: 'Resumen.' }).success).toBe(true);
+    expect(BatchSummaryResult.safeParse({}).success).toBe(false);
+    expect(batchSummaryResponseSchema.required).toEqual(['summary']);
   });
 });
 
