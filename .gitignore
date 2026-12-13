@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+# Datos de novelas y glosarios del usuario: nunca se suben
+novelas/
+.nexus/
+# Seguimiento temporal de trabajo grande
+odd/
+Thumbs.db
