@@ -19,11 +19,19 @@ function quoteChapters(c: Candidate): number[] {
   );
 }
 
-function knows(e: Entity, hangul: string): boolean {
+function knownTo(forms: readonly string[], hangul: string): boolean {
   const raw = normalizeHangul(hangul, { stripParticle: false });
-  return [e.hangul, ...e.hangulVariants].some(
-    (f) => normalizeHangul(f, { stripParticle: false }) === raw,
-  );
+  return forms.some((f) => normalizeHangul(f, { stripParticle: false }) === raw);
+}
+
+/** Forms (in order, deduped) that the entity does not know yet. */
+function unknownForms(known: readonly string[], forms: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const f of forms) {
+    const t = f.trim();
+    if (t !== '' && !knownTo(known, t) && !knownTo(out, t)) out.push(t);
+  }
+  return out;
 }
 
 function update(registry: EntityRegistry, id: string, fn: (e: Entity) => Entity): EntityRegistry {
@@ -51,8 +59,14 @@ export function approveCandidate(
       registry: update(registry, id, (e) => ({
         ...e,
         hangulVariants:
-          e.status !== 'locked' && !knows(e, candidate.hangul)
-            ? [...e.hangulVariants, candidate.hangul.trim()]
+          e.status !== 'locked'
+            ? [
+                ...e.hangulVariants,
+                ...unknownForms(
+                  [e.hangul, ...e.hangulVariants],
+                  [candidate.hangul, ...(candidate.hangulVariants ?? [])],
+                ),
+              ]
             : e.hangulVariants,
         chaptersSeen: mergeChapters(e.chaptersSeen, chapters),
       })),
@@ -63,7 +77,7 @@ export function approveCandidate(
     id: entityId,
     type: candidate.type,
     hangul: candidate.hangul.trim(),
-    hangulVariants: [],
+    hangulVariants: unknownForms([candidate.hangul], candidate.hangulVariants ?? []),
     nameEs: candidate.nameEs,
     nameOverrides: [],
     ...(candidate.fullNameEs !== undefined && { fullNameEs: candidate.fullNameEs }),
@@ -88,9 +102,13 @@ export function mergeCandidate(
   const chapters = quoteChapters(candidate);
   return update(registry, intoEntityId, (e) => ({
     ...e,
-    hangulVariants: knows(e, candidate.hangul)
-      ? e.hangulVariants
-      : [...e.hangulVariants, candidate.hangul.trim()],
+    hangulVariants: [
+      ...e.hangulVariants,
+      ...unknownForms(
+        [e.hangul, ...e.hangulVariants],
+        [candidate.hangul, ...(candidate.hangulVariants ?? [])],
+      ),
+    ],
     chaptersSeen: mergeChapters(e.chaptersSeen, chapters),
   }));
 }

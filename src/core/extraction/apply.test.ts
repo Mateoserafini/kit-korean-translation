@@ -72,6 +72,34 @@ describe('approveCandidate', () => {
     );
     expect(r.entities[2]).toEqual({ ...registry.entities[2]!, chaptersSeen: [4, 5] });
   });
+  it('creates the entity with the candidate variants', () => {
+    const { registry: r } = approveCandidate(registry, cand({ hangulVariants: ['아르 카이저'] }));
+    expect(r.entities.at(-1)!.hangulVariants).toEqual(['아르 카이저']);
+  });
+  it('match adds the hangul and the unknown variants only', () => {
+    const { registry: r } = approveCandidate(
+      registry,
+      cand({
+        hangul: '시로',
+        hangulVariants: ['시론', '시로네 아르핀'],
+        classification: 'match',
+        matchedEntityId: 'ent-1',
+      }),
+    );
+    expect(r.entities[0]!.hangulVariants).toEqual(['시론', '시로', '시로네 아르핀']);
+  });
+  it('match on a locked entity ignores the variants', () => {
+    const { registry: r } = approveCandidate(
+      registry,
+      cand({
+        hangul: '윈드',
+        hangulVariants: ['윈드 컷'],
+        classification: 'match',
+        matchedEntityId: 'ent-3',
+      }),
+    );
+    expect(r.entities[2]).toEqual({ ...registry.entities[2]!, chaptersSeen: [4, 5] });
+  });
   it('rejects an unknown or missing match target', () => {
     expect(() => approveCandidate(registry, cand({ classification: 'match' }))).toThrow();
     expect(() =>
@@ -89,6 +117,14 @@ describe('mergeCandidate', () => {
       chaptersSeen: [1, 4, 5],
     });
     expect(registry.entities[1]!.hangulVariants).toEqual([]);
+  });
+  it('adds the candidate variants too, skipping known ones', () => {
+    const r = mergeCandidate(
+      registry,
+      cand({ hangul: '라이안', hangulVariants: ['오젠트 리안', '리안'] }),
+      'ent-2',
+    );
+    expect(r.entities[1]!.hangulVariants).toEqual(['라이안', '오젠트 리안']);
   });
   it('is allowed into a locked entity (explicit human action) and changes nothing else', () => {
     const r = mergeCandidate(registry, cand({ hangul: '윈드컷터' }), 'ent-3');

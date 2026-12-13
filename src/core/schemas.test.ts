@@ -105,6 +105,13 @@ describe('Candidate / ReviewState', () => {
     expect(Candidate.safeParse(candidate).success).toBe(true);
     expect(Candidate.safeParse({ ...candidate, classification: 'dup' }).success).toBe(false);
   });
+  it('accepts optional hangulVariants on a candidate and rejects non-strings', () => {
+    expect(Candidate.parse({ ...candidate, hangulVariants: ['a b'] }).hangulVariants).toEqual([
+      'a b',
+    ]);
+    expect(Candidate.parse(candidate).hangulVariants).toBeUndefined();
+    expect(Candidate.safeParse({ ...candidate, hangulVariants: [1] }).success).toBe(false);
+  });
   it('accepts review state with and without pre-extraction', () => {
     const base = { batchId: 1, chunkId: 2, candidates: [candidate] };
     expect(ReviewState.safeParse({ ...base, preExtracted: null }).success).toBe(true);
@@ -236,6 +243,25 @@ describe('ExtractionResult', () => {
     const noQuote = { ...sample, newVariants: [{ hangul: '시로네', variant: '시로' }] };
     expect(ExtractionResult.safeParse(noQuote).success).toBe(false);
     expect(conforms(extractionResponseSchema, noQuote)).toBe(false);
+  });
+  it('keeps optional hangulVariants of a new entity and agrees with the response schema', () => {
+    const withVariants = {
+      ...sample,
+      newEntities: [{ ...sample.newEntities[0]!, hangulVariants: ['오젠트 리안'] }],
+    };
+    expect(ExtractionResult.parse(withVariants).newEntities[0]!.hangulVariants).toEqual([
+      '오젠트 리안',
+    ]);
+    expect(conforms(extractionResponseSchema, withVariants)).toBe(true);
+    expect(ExtractionResult.parse(sample).newEntities[0]!.hangulVariants).toBeUndefined();
+    const bad = {
+      ...sample,
+      newEntities: [{ ...sample.newEntities[0]!, hangulVariants: [1] }],
+    };
+    expect(ExtractionResult.safeParse(bad).success).toBe(false);
+    expect(conforms(extractionResponseSchema, bad)).toBe(false);
+    const props = extractionResponseSchema.properties.newEntities.items;
+    expect(props.required).not.toContain('hangulVariants');
   });
   it('response schema has no unsupported keywords', () => {
     const text = JSON.stringify(extractionResponseSchema);

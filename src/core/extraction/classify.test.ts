@@ -125,6 +125,70 @@ describe('classifyCandidates', () => {
       ),
     ).toEqual([]);
   });
+  it('carries trimmed, deduped variants (without its own hangul) into the candidate', () => {
+    const [c] = classifyCandidates(
+      ex({
+        newEntities: [
+          {
+            ...base,
+            hangul: '카이저',
+            nameEs: 'Kaiser',
+            hangulVariants: [' 아르 카이저 ', '아르 카이저', '카이저', ''],
+            quotes: [q(3, 'x')],
+          },
+        ],
+      }),
+      registry,
+      opts,
+    );
+    expect(c).toMatchObject({ classification: 'new', hangulVariants: ['아르 카이저'] });
+  });
+  it('omits hangulVariants when there are none', () => {
+    const [c] = classifyCandidates(
+      ex({ newEntities: [{ ...base, hangul: '카이저', nameEs: 'Kaiser', quotes: [q(3, 'x')] }] }),
+      registry,
+      opts,
+    );
+    expect(c).not.toHaveProperty('hangulVariants');
+  });
+  it('matches the registry entity when only a variant matches', () => {
+    const [c] = classifyCandidates(
+      ex({
+        newEntities: [
+          {
+            ...base,
+            hangul: '오젠트',
+            nameEs: 'Ogent',
+            hangulVariants: ['시론'],
+            quotes: [q(3, 'x')],
+          },
+        ],
+      }),
+      registry,
+      opts,
+    );
+    expect(c).toMatchObject({ classification: 'match', matchedEntityId: 'ent-1' });
+  });
+  it('unions variants of duplicates inside one extraction', () => {
+    const out = classifyCandidates(
+      ex({
+        newEntities: [
+          { ...base, hangul: '카이저', nameEs: 'K', hangulVariants: ['a b'], quotes: [q(3, 'a')] },
+          {
+            ...base,
+            hangul: '카이저는',
+            nameEs: 'K',
+            hangulVariants: ['a b', 'c d'],
+            quotes: [q(3, 'a')],
+          },
+        ],
+      }),
+      registry,
+      opts,
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]!.hangulVariants).toEqual(['a b', 'c d']);
+  });
   it('has stable ids and does not mutate inputs', () => {
     const e = ex({
       newEntities: [{ ...base, hangul: '카이저', nameEs: 'Kaiser', quotes: [q(3, 'x')] }],

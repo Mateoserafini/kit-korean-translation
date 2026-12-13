@@ -47,6 +47,17 @@ function bestSimilar(hangul: string, nameEs: string, registry: EntityRegistry): 
   return best?.id;
 }
 
+/** Trimmed, non-empty, deduped variants that differ from the entity's own hangul. */
+function cleanVariants(hangul: string, variants: readonly string[] | undefined): string[] {
+  const own = hangul.trim();
+  const out: string[] = [];
+  for (const v of variants ?? []) {
+    const t = v.trim();
+    if (t !== '' && t !== own && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
 function mergeQuotes(a: readonly Quote[], b: readonly Quote[]): Quote[] {
   const seen = new Set<string>();
   const out: Quote[] = [];
@@ -80,9 +91,10 @@ export function classifyCandidates(
 
   const classify = (
     hangul: string,
+    variants: readonly string[],
     nameEs: string,
   ): Pick<Candidate, 'classification' | 'matchedEntityId'> => {
-    const exact = entityFor(hangul);
+    const exact = entityFor(hangul) ?? variants.map(entityFor).find((e) => e !== undefined);
     if (exact) return { classification: 'match', matchedEntityId: exact.id };
     const similar = bestSimilar(hangul, nameEs, registry);
     if (similar) return { classification: 'possible-duplicate', matchedEntityId: similar };
@@ -96,8 +108,13 @@ export function classifyCandidates(
       byKey.set(id, { ...c, id });
       return;
     }
+    const variants = cleanVariants(prev.hangul, [
+      ...(prev.hangulVariants ?? []),
+      ...(c.hangulVariants ?? []),
+    ]);
     byKey.set(id, {
       ...prev,
+      ...(variants.length > 0 && { hangulVariants: variants }),
       role: prev.role || c.role,
       description: prev.description || c.description,
       quotes: mergeQuotes(prev.quotes, c.quotes),
@@ -105,7 +122,14 @@ export function classifyCandidates(
   };
 
   for (const n of extraction.newEntities) {
-    add({ ...n, ...classify(n.hangul, n.nameEs) });
+    const { hangulVariants: _raw, ...rest } = n;
+    void _raw;
+    const variants = cleanVariants(n.hangul, n.hangulVariants);
+    add({
+      ...rest,
+      ...(variants.length > 0 && { hangulVariants: variants }),
+      ...classify(n.hangul, variants, n.nameEs),
+    });
   }
   for (const v of extraction.newVariants) {
     const base = entityFor(v.hangul);

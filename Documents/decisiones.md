@@ -1,5 +1,13 @@
 # Decisiones
 
+## 2026-12-13: Sesión 3, lote 1 real y ajustes
+
+- **Costo medido del lote 1 (caps. 1 a 25, `gemini-4-hydrogen`):** 5 llamadas, todas con `STOP`. Entrada 96.425 tokens, salida 58.776, **USD 0,585**, unos 5 minutos. La salida crece por tramo (6.453 a 17.324 tokens) y se lleva casi todo el costo. Proyección para 52 lotes: unos USD 30, dentro de la estimación de `spec.md` §6.
+- **Comparación con `glossary_batch_01.json` viejo:** 69 entidades nuevas contra 27 viejas. No se perdió nada salvo `오젠트 가문 저택` (Mansión Ogent); el resto de lo que faltaba estaba guardado con el nombre corto (`리안` en vez de `오젠트 리안`). Sobra detalle: la mayoría de las 42 extra aparece en un solo capítulo.
+- **Prompt más estricto:** solo personajes con nombre propio, habilidades con nombre y peso en la trama, lugares con nombre propio y términos propios del mundo que se repiten. El hangul base es el nombre más corto; las formas con apellido van como variantes. No inventar grafías para diferenciar dos entidades. Cambia el snapshot del test del prompt.
+- **Variantes con apellido:** las entidades nuevas pueden traer `hangulVariants` desde Gemini; se guardan al aprobar y sirven para encontrar coincidencias.
+- **Cierre automático:** cuando el último tramo de un lote se queda sin candidatos, el bucle pasa solo a "Cerrar lote", también al reanudar un estado guardado así.
+
 ## 2026-12-13: Sesión 2, implementación general (M2 a M7)
 
 - **Dirección de diseño:** A, mesa de trabajo (`design/m1-pantallas/01` a `03`). La B queda como alternativa descartada.

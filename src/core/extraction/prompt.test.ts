@@ -33,6 +33,17 @@ describe('buildExtractionPrompt', () => {
     expect(out.systemInstruction).toContain('cita textual EN COREANO');
     expect(out.systemInstruction).toContain('no son entidades');
   });
+  it('restricts entities to proper names and puts surname forms in variants', () => {
+    const s = out.systemInstruction;
+    expect(s).toContain('nombre propio');
+    expect(s).toContain('palabras comunes');
+    expect(s).toContain('rutinas');
+    expect(s).toContain('el más corto');
+    expect(s).toContain('hangulVariants');
+    expect(s).toContain('newVariants');
+    expect(s).toContain('no inventes variantes');
+    expect(s).toContain('que el revisor decida');
+  });
   it('lists ALL known entities as compact index lines', () => {
     for (const l of [
       '시로네 | Shirone | character',
