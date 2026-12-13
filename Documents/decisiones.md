@@ -6,6 +6,10 @@
 - **Colores de estado aceptados:** `--status-new`, `--status-match`, `--status-duplicate` y `--status-locked` pasan a `styles.css` (utilidades `text-status-*`, `bg-status-*`).
 - **Alcance:** el usuario autorizó implementar todos los módulos restantes (M2 a M7) en una sola tanda; seguimiento en `odd/tasks/glossary-app.md`.
 - **Revisión de diseño:** al avanzar la UI se corre `/hallmark audit` y se corrige lo que marque.
+- **Partículas (D12):** se quita una sola partícula final, la más larga primero, y solo si quedan al menos 2 sílabas (`에이미` y `이리` quedan intactos). La búsqueda en el registro también compara sin quitar partículas, para nombres que terminan en una sílaba-partícula.
+- **Posible duplicado:** distancia de edición ≤ 1 (≤ 3 sílabas) o ≤ 2 (más largas), o similitud ≥ 0,75 en hangul o en `nameEs`; además, comparación por jamo (distancia ≤ 2 y similitud ≥ 0,7) para casos como 리안/라이안. Umbrales a ajustar con capítulos reales.
+- **Entidades bloqueadas:** la IA nunca les cambia nombre, tipo ni variantes; aprobar una coincidencia solo suma `chaptersSeen`. Una fusión hecha por la persona sí agrega la variante (el bloqueo frena a la IA, no al usuario). El escaneo local actualiza `chaptersSeen` también en las bloqueadas.
+- **Aprobar un posible duplicado** crea una entidad nueva: la persona decidió que es distinta.
 
 ## 2026-12-13: Sesión 1, módulo M1 (diseño)
 
