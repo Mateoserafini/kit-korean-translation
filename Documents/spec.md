@@ -96,6 +96,14 @@ extraer tramo N → revisar en pantalla → aprobar / editar / fusionar / descar
 - El estado se guarda después de cada acción, así que la app se puede cerrar y retomar en cualquier momento.
 - Al terminar el último tramo de un lote se abre **"Cerrar lote"**: resumen del lote (una llamada chica a la IA) y repaso de los roles. Al confirmar, se congela.
 
+## 4b. Traducción
+
+- Solo se traducen capítulos de lotes **cerrados**, con el glosario congelado de su lote (nombres resueltos con `nameOverrides`, así un renombre posterior se propaga).
+- Fuente: el capítulo en coreano. El mismo capítulo en inglés (`<carpeta de la novela> Translated/`, mismo `Chapter - N - ...`) va en el prompt solo como referencia, si existe.
+- Estilo: español neutro con tuteo, raya (`—`) en diálogos, `«»` en pensamientos, párrafos cortos, sin arcaísmos ni tono rimbombante; honoríficos según §2.3. El prompt suma la guía de estilo y, como muestra de tono, fragmentos de traducciones ya hechas de la misma novela, más el final del capítulo anterior traducido para dar continuidad.
+- Salida: `<carpeta de la novela>/TRANSLATED_ES/<Título> - <Arco> (<Parte>) - Cap NNNN.txt`; primera línea `[N] Arco (Parte)`, línea en blanco y el cuerpo. El título del arco en español se reutiliza para todas las partes del mismo arco. Nunca se pisa una traducción existente.
+- Robustez: igual que la extracción (§3.4): respuesta JSON validada, `finishReason` distinto de `STOP` es error y no se escribe nada; cada llamada queda en `runs/`.
+
 ## 5. Interfaz
 
 - **Barra lateral:** Novelas · Bucle · Lotes · Entidades · Guía de estilo · Exportar · Ajustes.
@@ -107,6 +115,7 @@ extraer tramo N → revisar en pantalla → aprobar / editar / fusionar / descar
 - **Lotes:** línea de tiempo con el estado de cada lote; se puede abrir el glosario congelado de cada uno.
 - **Entidades:** tabla con búsqueda en hangul y en español, historial por lote, fusión de entidades y bloqueo.
 - **Guía de estilo:** editor de `style-guide.md`.
+- **Traducir:** elegir un capítulo, un rango o un lote cerrado; muestra qué capítulos ya están traducidos, el progreso, los tokens y el costo; se puede pausar.
 - **Exportar:** glosario de un lote o "hasta el capítulo X", en JSON y Markdown.
 
 ## 6. Costo estimado de `gemini-4-hydrogen`

@@ -1,6 +1,6 @@
 # Proyecto: Kit Korean Translation
 
-App de escritorio (Electron + React + TypeScript) para armar glosarios por lote de novelas web coreanas con la API de Gemini y revisión humana en bucle. La traducción queda fuera por ahora.
+App de escritorio (Electron + React + TypeScript) para armar glosarios por lote de novelas web coreanas con la API de Gemini y revisión humana en bucle, y para traducir los capítulos al español con el glosario congelado de cada lote.
 
 Fuentes de verdad: `Documents/intent.md` (visión y alcance) y `Documents/spec.md` (arquitectura, datos, extracción, interfaz, fases). Léelos antes de implementar; no los repitas aquí.
 

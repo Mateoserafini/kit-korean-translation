@@ -25,11 +25,11 @@ El autor, que lee la novela y conoce a los personajes. Usa una API key paga de G
 - Extracción con Gemini en tramos de 5 capítulos y lotes de 25.
 - Revisión humana en bucle, con pre-extracción del tramo siguiente.
 - Glosario congelado por lote y exportación para usar con agentes de traducción (por ejemplo Antigravity).
+- Traducción de capítulos al español desde la app, con el glosario congelado de su lote y un estilo natural.
 - Repo público, documentado, con tests y CI.
 
 ## Fuera de alcance (por ahora)
 
-- La traducción de capítulos.
 - Un traductor general para cualquier tipo de texto. Si se hace, será otro repositorio.
 - Un instalador. Por ahora la app arranca con un `.bat`.
 - Migrar los glosarios del sistema viejo: se empieza de cero. Los viejos solo sirven para comparar calidad.

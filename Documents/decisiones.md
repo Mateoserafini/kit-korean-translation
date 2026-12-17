@@ -1,5 +1,16 @@
 # Decisiones
 
+## 2026-12-14: Sesión 4, traducción de capítulos
+
+- **Cambio de alcance:** la traducción de capítulos deja de estar fuera de alcance (`intent.md`, `CLAUDE.md`). Pedido del usuario: un botón para traducir que mantenga su estilo, natural y no rimbombante. Diseño en `spec.md` §4b; seguimiento en `odd/tasks/translation.md`.
+- **Fuente:** coreano, con el capítulo en inglés de `... Translated/` como referencia.
+- **Registro:** español neutro con tuteo, como las traducciones existentes en `TRANSLATED_ES` (raya en diálogos, «» en pensamientos).
+- **Interfaz:** pantalla nueva "Traducir" (capítulo, rango o lote cerrado, con progreso, costo y pausa).
+- **Salida:** `TRANSLATED_ES` con el mismo formato de nombre que la colección existente; los capítulos ya traducidos se saltean y nunca se pisan.
+- **Solo lotes cerrados:** así cada capítulo usa un glosario congelado y sin spoilers.
+- **Costo estimado:** USD 0,08 a 0,10 por capítulo (la salida es el capítulo entero); se mide con los primeros capítulos.
+- **CI y merge:** `develop` y `main` quedaron en `82fc2bb` (fast-forward), con el CI de GitHub en verde en las dos ramas.
+
 ## 2026-12-13: Sesión 3, lote 1 real y ajustes
 
 - **Costo medido del lote 1 (caps. 1 a 25, `gemini-4-hydrogen`):** 5 llamadas, todas con `STOP`. Entrada 96.425 tokens, salida 58.776, **USD 0,585**, unos 5 minutos. La salida crece por tramo (6.453 a 17.324 tokens) y se lleva casi todo el costo. Proyección para 52 lotes: unos USD 30, dentro de la estimación de `spec.md` §6.
