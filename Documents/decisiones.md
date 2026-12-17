@@ -9,6 +9,7 @@
 - **Salida:** `TRANSLATED_ES` con el mismo formato de nombre que la colección existente; los capítulos ya traducidos se saltean y nunca se pisan.
 - **Solo lotes cerrados:** así cada capítulo usa un glosario congelado y sin spoilers.
 - **Costo estimado:** USD 0,08 a 0,10 por capítulo (la salida es el capítulo entero); se mide con los primeros capítulos.
+- **Commits:** `cd78bdd` (docs), `54c31bd` (núcleo, runner e IPC), `19de0fb` (`.gitattributes` con LF para evitar archivos CRLF que rompían `prettier --check`), `65ebc56` (nombres de carpeta, títulos de arco y extensión `.TXT`), `2c03eb2` (pantalla Traducir). Verificación independiente y revisión nativa aprobadas para el backend.
 - **CI y merge:** `develop` y `main` quedaron en `82fc2bb` (fast-forward), con el CI de GitHub en verde en las dos ramas.
 
 ## 2026-12-13: Sesión 3, lote 1 real y ajustes

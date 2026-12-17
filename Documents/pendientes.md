@@ -15,9 +15,8 @@ La implementación va **por módulos**. Al terminar cada módulo se corre el gat
 
 ## Por verificar
 
-- Prueba de humo real con Gemini y la API key del usuario (el agente nunca la lee) y medir el costo del lote 1.
 - Recorrido visual de la app por el usuario: no se pudo verificar con ventana.
-- Comparar el lote 1 con el `glossary_batch_01.json` viejo (spec F5).
+- Probar la traducción con capítulos reales del lote 1 cerrado, medir el costo por capítulo y ajustar el prompt al estilo buscado.
 - Ajustar los umbrales de duplicados con capítulos reales.
 
 ## Mejoras
@@ -30,6 +29,12 @@ La implementación va **por módulos**. Al terminar cada módulo se corre el gat
 - `appendRun` depende de la cola del motor para no pisar números de log.
 - Verificar el backend `basic_text` de `safeStorage` en Linux.
 - La Guía de estilo descarta el texto sin guardar al navegar a otra pantalla.
+- Traducción: si falla el log del run o `arcs.json` después de escribir el capítulo, se informa como fallido aunque el archivo exista.
+- Traducción: la cola vive en memoria; si se cierra la app a mitad, hay que volver a iniciar (los capítulos hechos se saltean).
+- Traducción: sin reintento automático por capítulo ante errores transitorios (más allá de los reintentos del cliente).
+- Traducción: se manda el glosario entero del lote; se podría filtrar a las entidades presentes en el capítulo para ahorrar entrada.
+- Traducción: `englishDir` acepta cualquier ruta (solo se lee).
+- Traducción: la escritura sin pisar usa hard links; en discos exFAT/FAT32 fallaría (E: es NTFS).
 
 ## Decisiones abiertas
 
