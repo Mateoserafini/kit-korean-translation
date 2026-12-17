@@ -7,3 +7,4 @@ export * from './extraction';
 export * from './gemini';
 export * from './entities';
 export * from './export';
+export * from './translation';

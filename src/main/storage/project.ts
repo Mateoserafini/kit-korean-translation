@@ -2,6 +2,7 @@ import { access, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
+  ArcTitles,
   batchFileName,
   BatchSnapshot,
   DEFAULT_STYLE_GUIDE,
@@ -21,6 +22,7 @@ const nexus = (novelDir: string, ...parts: string[]): string => join(novelDir, N
 const projectPath = (d: string) => nexus(d, 'project.json');
 const stylePath = (d: string) => nexus(d, 'style-guide.md');
 const entitiesPath = (d: string) => nexus(d, 'entities.json');
+const arcsPath = (d: string) => nexus(d, 'arcs.json');
 const reviewPath = (d: string) => nexus(d, 'review-state.json');
 const batchPath = (d: string, id: number) => nexus(d, 'batches', batchFileName(id));
 
@@ -85,6 +87,13 @@ export const readEntities = (novelDir: string): Promise<EntityRegistry> =>
 
 export const writeEntities = (novelDir: string, registry: unknown): Promise<EntityRegistry> =>
   writeJsonFile(entitiesPath(novelDir), EntityRegistry, registry);
+
+/** Spanish arc titles (`arcs.json`), or null when they were never seeded. */
+export const readArcTitles = (novelDir: string): Promise<ArcTitles | null> =>
+  readJsonFile(arcsPath(novelDir), ArcTitles);
+
+export const writeArcTitles = (novelDir: string, arcs: unknown): Promise<ArcTitles> =>
+  writeJsonFile(arcsPath(novelDir), ArcTitles, arcs);
 
 /** Snapshot of a batch, or null when it does not exist yet. */
 export const readBatch = (novelDir: string, batchId: number): Promise<BatchSnapshot | null> =>

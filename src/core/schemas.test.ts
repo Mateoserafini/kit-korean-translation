@@ -9,6 +9,8 @@ import {
   BatchSummaryResult,
   ReviewState,
   RunLog,
+  TranslationResult,
+  translationResponseSchema,
   batchSummaryResponseSchema,
   extractionResponseSchema,
 } from './schemas';
@@ -42,6 +44,23 @@ describe('ProjectConfig', () => {
       chunkSize: 5,
       batchSize: 25,
     });
+  });
+  it('keeps translation optional and fills its defaults when present', () => {
+    expect(ProjectConfig.parse({}).translation).toBeUndefined();
+    expect(ProjectConfig.parse({ translation: {} }).translation).toEqual({
+      outputDir: 'TRANSLATED_ES',
+    });
+    expect(
+      ProjectConfig.parse({
+        translation: { spanishTitle: 'Shirone', outputDir: 'ES', englishDir: 'D:/en' },
+      }).translation,
+    ).toEqual({ spanishTitle: 'Shirone', outputDir: 'ES', englishDir: 'D:/en' });
+  });
+  it('only accepts a plain folder name as translation output', () => {
+    for (const outputDir of ['', '..', '.', '../x', 'a/b', 'a\\b', 'C:\\x', '/abs']) {
+      expect(ProjectConfig.safeParse({ translation: { outputDir } }).success).toBe(false);
+    }
+    expect(ProjectConfig.safeParse({ translation: { spanishTitle: '' } }).success).toBe(false);
   });
   it('rejects non-positive sizes', () => {
     expect(ProjectConfig.safeParse({ chunkSize: 0 }).success).toBe(false);
@@ -172,6 +191,13 @@ describe('RunLog', () => {
   it('rejects negative tokens', () => {
     expect(RunLog.safeParse({ ...run, inputTokens: -1 }).success).toBe(false);
   });
+  it('accepts an optional kind and rejects an unknown one', () => {
+    expect(RunLog.parse(run).kind).toBeUndefined();
+    for (const kind of ['extraction', 'summary', 'translation']) {
+      expect(RunLog.parse({ ...run, kind }).kind).toBe(kind);
+    }
+    expect(RunLog.safeParse({ ...run, kind: 'other' }).success).toBe(false);
+  });
 });
 
 /** Minimal validator for the OpenAPI subset used by extractionResponseSchema. */
@@ -267,5 +293,21 @@ describe('ExtractionResult', () => {
     const text = JSON.stringify(extractionResponseSchema);
     expect(text).not.toContain('$ref');
     expect(text).not.toContain('additionalProperties');
+  });
+});
+
+describe('TranslationResult', () => {
+  const sample = { arcTitleEs: 'Avance forzoso', body: 'Párrafo uno.\n\nPárrafo dos.' };
+  it('parses a valid sample and agrees with the response schema', () => {
+    expect(TranslationResult.safeParse(sample).success).toBe(true);
+    expect(conforms(translationResponseSchema, sample)).toBe(true);
+    expect(translationResponseSchema.required).toEqual(['arcTitleEs', 'body']);
+  });
+  it('both reject empty or missing fields', () => {
+    for (const bad of [{ ...sample, body: '' }, { ...sample, arcTitleEs: '' }, { body: 'x' }]) {
+      expect(TranslationResult.safeParse(bad).success).toBe(false);
+    }
+    expect(conforms(translationResponseSchema, { body: 'x' })).toBe(false);
+    expect(conforms(translationResponseSchema, { ...sample, body: 3 })).toBe(false);
   });
 });

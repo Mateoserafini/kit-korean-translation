@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { ZodType } from 'zod';
 
@@ -17,6 +17,21 @@ export async function writeFileAtomic(path: string, data: string): Promise<void>
   } catch (error) {
     await unlink(temp).catch(() => undefined);
     throw error;
+  }
+}
+
+/**
+ * Writes a file that must not exist yet: the content goes to a temp file that is hard-linked to `path`,
+ * so a crash never leaves a half-written file and an existing file is never replaced (throws EEXIST).
+ */
+export async function writeFileNew(path: string, data: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    await writeFile(temp, data, 'utf8');
+    await link(temp, path);
+  } finally {
+    await unlink(temp).catch(() => undefined);
   }
 }
 

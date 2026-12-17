@@ -10,10 +10,27 @@ import type {
   EntityStatus,
   ExportScope,
   Glossary,
+  TranslationConfig,
 } from '@core/index';
-import type { ReviewStatus, ReviewUpdate } from '../main/engine/types';
+import type {
+  ReviewStatus,
+  ReviewUpdate,
+  TranslationStartResult,
+  TranslationStatus,
+  TranslationUpdate,
+} from '../main/engine/types';
 
-export type { ReviewStatus, ReviewUpdate };
+export type {
+  ReviewStatus,
+  ReviewUpdate,
+  TranslationChapterInfo,
+  TranslationConfigInUse,
+  TranslationRunnerState,
+  TranslationSkipReason,
+  TranslationStartResult,
+  TranslationStatus,
+  TranslationUpdate,
+} from '../main/engine/types';
 
 export interface NovelEntry {
   path: string;
@@ -84,6 +101,21 @@ export interface KitApi {
     setStatus(novelDir: string, id: string, status: EntityStatus): Promise<EntityRegistry>;
     /** Merges `dropId` into `keepId`; only the open batch and pending candidates are rewritten. */
     merge(novelDir: string, keepId: string, dropId: string): Promise<EntityRegistry>;
+  };
+  /** Chapter translation (spec §4b). Actions resolve with the new status; changes are also pushed via `onUpdated`. */
+  translation: {
+    status(novelDir: string): Promise<TranslationStatus>;
+    /** Queues the chapters of closed batches that have no translation; the rest come back as `skipped`. */
+    start(novelDir: string, chapters: number[]): Promise<TranslationStartResult>;
+    /** An in-flight chapter finishes before the pause takes effect. */
+    pause(novelDir: string): Promise<TranslationStatus>;
+    resume(novelDir: string): Promise<TranslationStatus>;
+    cancel(novelDir: string): Promise<TranslationStatus>;
+    /** Saved translation of a chapter, or null when it has none. */
+    read(novelDir: string, chapter: number): Promise<string | null>;
+    setConfig(novelDir: string, config: Partial<TranslationConfig>): Promise<TranslationStatus>;
+    /** Subscribes to `translation:updated`; returns the unsubscribe function. */
+    onUpdated(callback: (update: TranslationUpdate) => void): () => void;
   };
   export: {
     /** Glossary as of the scope, for the Exportar screen. */

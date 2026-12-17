@@ -3,6 +3,7 @@ import { app, BrowserWindow } from 'electron';
 import { registerEngineIpc } from './engine/ipc';
 import { registerExportIpc } from './export/ipc';
 import { registerStorageIpc } from './storage/ipc';
+import { registerTranslationIpc } from './translation/ipc';
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -29,7 +30,7 @@ function createWindow(): void {
 
 void app.whenReady().then(() => {
   registerStorageIpc();
-  registerEngineIpc();
+  registerTranslationIpc(registerEngineIpc());
   registerExportIpc();
   createWindow();
   app.on('activate', () => {

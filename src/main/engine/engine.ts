@@ -73,6 +73,19 @@ export interface ReviewEngine {
   summaryDraft(): Promise<string>;
   closeBatch(input: BatchCloseInput): Promise<ReviewStatus>;
   /**
+   * Stores the run log of a Gemini call made outside the loop (translation) inside the engine queue, so its
+   * `runs/NNNN.json` id never collides with the loop's own run logs.
+   */
+  recordRun(
+    result: GeminiResult<unknown>,
+    info: {
+      chunk: RunLog['chunk'];
+      model: string;
+      startedAt: string;
+      kind: NonNullable<RunLog['kind']>;
+    },
+  ): Promise<RunLog>;
+  /**
    * Applies a change to the entity registry inside the engine queue, so it never interleaves with review actions
    * or pre-extraction writes. The result is validated on write; a throwing `change` stores nothing.
    */
@@ -190,7 +203,8 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
   }
 
   function buildStatus(): ReviewStatus {
-    const all = runs ?? [];
+    // translation runs belong to the Traducir screen, not to the review loop's footer
+    const all = (runs ?? []).filter((r) => r.kind !== 'translation');
     const position = state ? { batchId: state.batchId, chunkId: state.chunkId } : null;
     let chunk: ReviewStatus['chunk'] = null;
     let chunksInBatch = 0;
@@ -294,12 +308,15 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
 
   async function logRun(
     result: GeminiResult<unknown>,
-    info: { chunk: RunLog['chunk']; model: string; startedAt: string },
-  ): Promise<void> {
-    const { id: _id, ...entry } = toRunLog(result, { id: 1, ...info });
+    info: { chunk: RunLog['chunk']; model: string; startedAt: string; kind?: RunLog['kind'] },
+  ): Promise<RunLog> {
+    const { kind, ...rest } = info;
+    const { id: _id, ...entry } = toRunLog(result, { id: 1, ...rest });
     void _id;
     runs ??= await listRuns(novelDir);
-    runs.push(await appendRun(novelDir, entry));
+    const stored = await appendRun(novelDir, { ...entry, ...(kind && { kind }) });
+    runs.push(stored);
+    return stored;
   }
 
   /** Applies a finished extraction: current chunk, pre-extracted next chunk, or stale (logged only). */
@@ -731,6 +748,12 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       return result.data.summary;
     },
     closeBatch: (input) => act(() => closeLocked(BatchCloseInput.parse(input))),
+    recordRun: (result, info) =>
+      enqueue(async () => {
+        const stored = await logRun(result, info);
+        notify();
+        return stored;
+      }),
     editEntities: (change) => act(() => editEntitiesLocked(change)),
     mergeEntity: (keepId, dropId) => act(() => mergeEntityLocked(keepId, dropId)),
     async whenIdle() {

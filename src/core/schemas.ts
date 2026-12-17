@@ -11,11 +11,32 @@ export type TranslationType = z.infer<typeof TranslationType>;
 export const EntityStatus = z.enum(['pending', 'approved', 'locked']);
 export type EntityStatus = z.infer<typeof EntityStatus>;
 
+/** A plain folder name inside the novel folder: no separators, no drive, no `.`/`..`. */
+const FolderName = z
+  .string()
+  .min(1)
+  .refine((v) => v !== '.' && v !== '..' && !/[\\/:*?"<>|]/.test(v), {
+    message: 'Must be a plain folder name',
+  });
+
+/** Translation settings of a novel (spec §4b). */
+export const TranslationConfig = z.object({
+  /** Title used in output file names; inferred from existing translations when absent. */
+  spanishTitle: z.string().trim().min(1).optional(),
+  /** Folder inside the novel folder where translations are written. */
+  outputDir: FolderName.default('TRANSLATED_ES'),
+  /** Folder with the English reference chapters; defaults to the sibling `<novel folder> Translated`. */
+  englishDir: z.string().min(1).optional(),
+});
+export type TranslationConfig = z.infer<typeof TranslationConfig>;
+
 /** project.json. The chapter number always comes from `Chapter - N - ...`, so it is not configurable. */
 export const ProjectConfig = z.object({
   model: z.string().min(1).default(DEFAULT_MODEL),
   chunkSize: z.number().int().positive().default(5),
   batchSize: z.number().int().positive().default(25),
+  /** Optional so project.json files written before translation existed still parse. */
+  translation: TranslationConfig.optional(),
 });
 export type ProjectConfig = z.infer<typeof ProjectConfig>;
 
@@ -143,6 +164,8 @@ export const RunLog = z.object({
   costUsd: z.number().nonnegative(),
   finishReason: z.string(),
   error: z.string().optional(),
+  /** Optional so older run logs still parse; absent means extraction or summary. */
+  kind: z.enum(['extraction', 'summary', 'translation']).optional(),
   startedAt: z.string(),
   durationMs: z.number().nonnegative(),
 });
@@ -265,3 +288,16 @@ export const BatchCloseInput = z.object({
   ),
 });
 export type BatchCloseInput = z.infer<typeof BatchCloseInput>;
+
+/** Gemini output of a chapter translation (spec §4b). */
+export const TranslationResult = z.object({
+  arcTitleEs: z.string().min(1),
+  body: z.string().min(1),
+});
+export type TranslationResult = z.infer<typeof TranslationResult>;
+
+export const translationResponseSchema = {
+  type: 'object',
+  properties: { arcTitleEs: str, body: str },
+  required: ['arcTitleEs', 'body'],
+} as const;

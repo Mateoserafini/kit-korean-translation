@@ -1,7 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { KitApi, ReviewUpdate } from './api';
+import type { KitApi, ReviewUpdate, TranslationUpdate } from './api';
 
-export type { KitApi, NovelEntry, ReviewStatus, ReviewUpdate } from './api';
+export type {
+  KitApi,
+  NovelEntry,
+  ReviewStatus,
+  ReviewUpdate,
+  TranslationStatus,
+  TranslationUpdate,
+} from './api';
 
 const call = <T>(channel: string, ...args: unknown[]): Promise<T> =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -61,6 +68,22 @@ const api: KitApi = {
       call('entities:removeOverride', novelDir, { id, fromBatch }),
     setStatus: (novelDir, id, status) => call('entities:setStatus', novelDir, { id, status }),
     merge: (novelDir, keepId, dropId) => call('entities:merge', novelDir, { keepId, dropId }),
+  },
+  translation: {
+    status: (novelDir) => call('translation:status', novelDir),
+    start: (novelDir, chapters) => call('translation:start', novelDir, { chapters }),
+    pause: (novelDir) => call('translation:pause', novelDir),
+    resume: (novelDir) => call('translation:resume', novelDir),
+    cancel: (novelDir) => call('translation:cancel', novelDir),
+    read: (novelDir, chapter) => call('translation:read', novelDir, { chapter }),
+    setConfig: (novelDir, config) => call('translation:setConfig', novelDir, config),
+    onUpdated: (callback) => {
+      const listener = (_event: unknown, update: TranslationUpdate) => callback(update);
+      ipcRenderer.on('translation:updated', listener);
+      return () => {
+        ipcRenderer.removeListener('translation:updated', listener);
+      };
+    },
   },
   export: {
     preview: (novelDir, scope) => call('export:preview', novelDir, scope),
