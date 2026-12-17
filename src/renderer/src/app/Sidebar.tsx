@@ -1,4 +1,13 @@
-import { BookOpen, Download, Layers, Pencil, RefreshCw, Settings, Users } from 'lucide-react';
+import {
+  BookOpen,
+  Download,
+  Languages,
+  Layers,
+  Pencil,
+  RefreshCw,
+  Settings,
+  Users,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib/utils';
 import { isScreenDisabled, SCREEN_IDS, type ScreenId } from './navigation';
@@ -8,6 +17,7 @@ const ITEMS: Record<ScreenId, { label: string; icon: LucideIcon }> = {
   novels: { label: 'Novelas', icon: BookOpen },
   bucle: { label: 'Bucle', icon: RefreshCw },
   batches: { label: 'Lotes', icon: Layers },
+  translate: { label: 'Traducir', icon: Languages },
   entities: { label: 'Entidades', icon: Users },
   'style-guide': { label: 'Guía de estilo', icon: Pencil },
   export: { label: 'Exportar', icon: Download },

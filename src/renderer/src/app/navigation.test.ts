@@ -7,6 +7,7 @@ describe('navigation', () => {
       'novels',
       'bucle',
       'batches',
+      'translate',
       'entities',
       'style-guide',
       'export',
@@ -16,7 +17,14 @@ describe('navigation', () => {
 
   it('disables novel-bound screens without a novel', () => {
     const disabled = SCREEN_IDS.filter((s) => isScreenDisabled(s, false));
-    expect(disabled).toEqual(['bucle', 'batches', 'entities', 'style-guide', 'export']);
+    expect(disabled).toEqual([
+      'bucle',
+      'batches',
+      'translate',
+      'entities',
+      'style-guide',
+      'export',
+    ]);
     expect(SCREEN_IDS.filter((s) => isScreenDisabled(s, true))).toEqual([]);
   });
 

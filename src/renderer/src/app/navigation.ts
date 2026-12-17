@@ -2,6 +2,7 @@ export const SCREEN_IDS = [
   'novels',
   'bucle',
   'batches',
+  'translate',
   'entities',
   'style-guide',
   'export',

@@ -5,6 +5,7 @@ import { BatchesScreen } from '@renderer/features/batches/BatchesScreen';
 import { EntitiesScreen } from '@renderer/features/entities/EntitiesScreen';
 import { ExportScreen } from '@renderer/features/export/ExportScreen';
 import { NovelsScreen } from '@renderer/features/novels/NovelsScreen';
+import { TranslateScreen } from '@renderer/features/translation/TranslateScreen';
 import { SettingsScreen } from '@renderer/features/settings/SettingsScreen';
 import { StyleGuideScreen } from '@renderer/features/style-guide/StyleGuideScreen';
 import { initialScreen, resolveScreen, type ScreenId } from './navigation';
@@ -24,6 +25,8 @@ function renderScreen(
       return <BucleScreen onNavigate={navigate} />;
     case 'batches':
       return <BatchesScreen />;
+    case 'translate':
+      return <TranslateScreen onNavigate={navigate} />;
     case 'entities':
       return <EntitiesScreen />;
     case 'style-guide':
