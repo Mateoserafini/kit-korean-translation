@@ -80,24 +80,32 @@ async function setup(): Promise<ReviewEngine> {
   return engineFor();
 }
 
+const created: ReviewEngine[] = [];
+function track(engine: ReviewEngine): ReviewEngine {
+  created.push(engine);
+  return engine;
+}
+
 function engineFor(): ReviewEngine {
-  return createReviewEngine({
-    novelDir: dir,
-    now: () => Date.now(),
-    onUpdate: (s) => updates.push(s),
-    generate: async <T>(req: GenerateRequest<T>) => {
-      const chapters = [...req.prompt.matchAll(/\[Capítulo (\d+)\]/g)].map((m) => Number(m[1]));
-      calls.push({ chapters, summary: chapters.length === 0 });
-      const data = await handler(req as GenerateRequest<unknown>, chapters);
-      return {
-        ok: true as const,
-        data: data as T,
-        usage: { inputTokens: 1000, outputTokens: 200 },
-        finishReason: 'STOP',
-        durationMs: 5,
-      };
-    },
-  });
+  return track(
+    createReviewEngine({
+      novelDir: dir,
+      now: () => Date.now(),
+      onUpdate: (s) => updates.push(s),
+      generate: async <T>(req: GenerateRequest<T>) => {
+        const chapters = [...req.prompt.matchAll(/\[Capítulo (\d+)\]/g)].map((m) => Number(m[1]));
+        calls.push({ chapters, summary: chapters.length === 0 });
+        const data = await handler(req as GenerateRequest<unknown>, chapters);
+        return {
+          ok: true as const,
+          data: data as T,
+          usage: { inputTokens: 1000, outputTokens: 200 },
+          finishReason: 'STOP',
+          durationMs: 5,
+        };
+      },
+    }),
+  );
 }
 
 const chunkCalls = (first: number) => calls.filter((c) => c.chapters[0] === first).length;
@@ -118,6 +126,8 @@ beforeEach(async () => {
   handler = () => empty;
 });
 afterEach(async () => {
+  // background pre-extractions may still be writing; wait before removing the temp dir
+  await Promise.all(created.splice(0).map((e) => e.whenIdle()));
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -254,27 +264,29 @@ describe('errors and retry', () => {
   it('logs the run, enters phase error on a failed call, and retry recovers', async () => {
     await setup();
     let fail = true;
-    const failing = createReviewEngine({
-      novelDir: dir,
-      generate: async <T>() => {
-        calls.push({ chapters: [], summary: false });
-        return fail
-          ? {
-              ok: false as const,
-              error: 'finishReason MAX_TOKENS',
-              finishReason: 'MAX_TOKENS',
-              usage: { inputTokens: 500, outputTokens: 900 },
-              durationMs: 7,
-            }
-          : {
-              ok: true as const,
-              data: extraction(newEntity('아르핀', 'Arpin', 1)) as T,
-              usage: { inputTokens: 1000, outputTokens: 200 },
-              finishReason: 'STOP',
-              durationMs: 5,
-            };
-      },
-    });
+    const failing = track(
+      createReviewEngine({
+        novelDir: dir,
+        generate: async <T>() => {
+          calls.push({ chapters: [], summary: false });
+          return fail
+            ? {
+                ok: false as const,
+                error: 'finishReason MAX_TOKENS',
+                finishReason: 'MAX_TOKENS',
+                usage: { inputTokens: 500, outputTokens: 900 },
+                durationMs: 7,
+              }
+            : {
+                ok: true as const,
+                data: extraction(newEntity('아르핀', 'Arpin', 1)) as T,
+                usage: { inputTokens: 1000, outputTokens: 200 },
+                finishReason: 'STOP',
+                durationMs: 5,
+              };
+        },
+      }),
+    );
     await failing.start();
     await failing.whenIdle();
     const s = await state(failing);
