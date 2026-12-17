@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseKoreanArc,
+  cleanArcTitle,
   parseSpanishFileName,
   translationFileName,
   translationHeader,
@@ -92,5 +93,23 @@ describe('translationHeader', () => {
   });
   it('omits the part when there is none', () => {
     expect(translationHeader(7, 'Arco')).toBe('[7] Arco');
+  });
+});
+
+describe('verifier advisories', () => {
+  it('parses a translation whose extension is upper case', () => {
+    expect(parseSpanishFileName('T - Viejo (1) - Cap 0001.TXT')).toMatchObject({
+      title: 'T',
+      arcEs: 'Viejo',
+      part: 1,
+      chapter: 1,
+    });
+  });
+
+  it('cleans a model arc title of path separators and control characters', () => {
+    expect(cleanArcTitle('../../evil\\x', '무한이란')).toBe('evilx');
+    expect(cleanArcTitle('  Avance\u0000 forzoso  ', '무한이란')).toBe('Avance forzoso');
+    expect(cleanArcTitle('Espera...', '무한이란')).toBe('Espera...');
+    expect(cleanArcTitle(' /\\ ', '무한이란')).toBe('무한이란');
   });
 });

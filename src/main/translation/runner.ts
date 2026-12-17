@@ -5,6 +5,7 @@ import {
   glossaryForChapter,
   inferSpanishTitle,
   parseChapterNumber,
+  cleanArcTitle,
   parseKoreanArc,
   parseSpanishFileName,
   pickStyleExamples,
@@ -339,7 +340,7 @@ export function createTranslationRunner(deps: TranslationDeps): TranslationRunne
     if (!result.ok) throw new Error(result.error);
 
     // the app's arc title wins over the model's
-    const finalArc = arcEs ?? result.data.arcTitleEs.trim();
+    const finalArc = arcEs ?? cleanArcTitle(result.data.arcTitleEs, arcKo || `Capítulo ${chapter}`);
     const target = join(
       cfg.outputPath,
       translationFileName({ title, arcEs: finalArc, ...(part !== undefined && { part }), chapter }),

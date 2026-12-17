@@ -15,9 +15,15 @@ export type EntityStatus = z.infer<typeof EntityStatus>;
 const FolderName = z
   .string()
   .min(1)
-  .refine((v) => v !== '.' && v !== '..' && !/[\\/:*?"<>|]/.test(v), {
-    message: 'Must be a plain folder name',
-  });
+  .refine(
+    (v) =>
+      !v.startsWith('.') &&
+      !/[. ]$/.test(v) &&
+      // eslint-disable-next-line no-control-regex
+      !/[\\/:*?"<>|\u0000-\u001f]/.test(v) &&
+      !/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(v),
+    { message: 'Must be a plain folder name' },
+  );
 
 /** Translation settings of a novel (spec §4b). */
 export const TranslationConfig = z.object({

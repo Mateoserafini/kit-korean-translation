@@ -36,7 +36,7 @@ export interface SpanishFileName {
   chapter: number;
 }
 
-const SPANISH_NAME = /^(.+?) - (.+) - Cap (\d+)\.txt$/;
+const SPANISH_NAME = /^(.+?) - (.+) - Cap (\d+)\.txt$/i;
 const ARC_PART = /^(.*?) \((\d+)\)$/;
 
 /** Parses `<Título> - <Arco> (<Parte>) - Cap NNNN.txt`; null when the name does not match. */
@@ -57,6 +57,21 @@ export function parseSpanishFileName(name: string): SpanishFileName | null {
 /** Drops the characters Windows forbids in file names and tidies the spaces. */
 // eslint-disable-next-line no-control-regex
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/g;
+
+/**
+ * Cleans an arc title proposed by the model before it reaches arcs.json, the header and the file name:
+ * drops control characters, path separators and leading dots; falls back to the Korean arc when empty.
+ */
+export function cleanArcTitle(title: string, fallback: string): string {
+  const cleaned = title
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\\/]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+    .trim();
+  return cleaned || fallback;
+}
 
 function safeName(text: string): string {
   return text

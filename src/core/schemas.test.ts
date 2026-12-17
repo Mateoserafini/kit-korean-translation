@@ -57,7 +57,24 @@ describe('ProjectConfig', () => {
     ).toEqual({ spanishTitle: 'Shirone', outputDir: 'ES', englishDir: 'D:/en' });
   });
   it('only accepts a plain folder name as translation output', () => {
-    for (const outputDir of ['', '..', '.', '../x', 'a/b', 'a\\b', 'C:\\x', '/abs']) {
+    for (const outputDir of [
+      '',
+      '..',
+      '.',
+      '../x',
+      'a/b',
+      'a\\b',
+      'C:\\x',
+      '/abs',
+      '.nexus',
+      '...',
+      'CON',
+      'nul.txt',
+      'LPT1',
+      'x.',
+      'x ',
+      'a\u0000b',
+    ]) {
       expect(ProjectConfig.safeParse({ translation: { outputDir } }).success).toBe(false);
     }
     expect(ProjectConfig.safeParse({ translation: { spanishTitle: '' } }).success).toBe(false);
