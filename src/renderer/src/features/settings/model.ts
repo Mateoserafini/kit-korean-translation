@@ -14,3 +14,8 @@ export const withModel = (config: ProjectConfig, model: string): ProjectConfig =
   ...config,
   model,
 });
+
+export const RESET_WORD = 'REINICIAR';
+
+/** The reset moves the user's data: it needs the word typed, not just a click. */
+export const isResetConfirmed = (text: string): boolean => text.trim() === RESET_WORD;

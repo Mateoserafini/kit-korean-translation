@@ -33,6 +33,7 @@ const api: KitApi = {
     listRuns: (novelDir) => call('project:listRuns', novelDir),
     listChapters: (novelDir) => call('project:listChapters', novelDir),
     readChapter: (novelDir, chapter) => call('project:readChapter', novelDir, chapter),
+    reset: (novelDir) => call('project:reset', novelDir),
   },
   gemini: {
     hasKey: () => call('gemini:hasKey'),

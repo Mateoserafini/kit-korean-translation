@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, readFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -12,6 +12,7 @@ import {
   ReviewState,
   RunLog,
   runFileName,
+  TranslationConfig,
   type ChapterPlan,
 } from '@core/index';
 import { isNotFound, readJsonFile, writeFileAtomic, writeJsonFile } from './fsutil';
@@ -180,4 +181,81 @@ export async function readChapter(novelDir: string, number: number): Promise<str
   if (!chapter) throw new Error(`Chapter ${number} not found in ${novelDir}`);
   const text = await readFile(join(novelDir, chapter.filename), 'utf8');
   return text.replace(/^\uFEFF/, '');
+}
+
+export const BACKUPS_DIR = '.kit-backups';
+
+export interface ResetOptions {
+  /** Translations folder inside the novel folder; defaults to the one in `project.json` (or TRANSLATED_ES). */
+  outputDir?: string;
+  now?: Date;
+  /** Same-volume move; injectable so a failure halfway can be tested. */
+  rename?: (from: string, to: string) => Promise<void>;
+}
+
+export interface ResetResult {
+  backupDir: string;
+  /** Names (inside the novel folder) of the folders that were moved into `backupDir`. */
+  moved: string[];
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+function backupStamp(d: Date): string {
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${date}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+}
+
+/** Creates a new folder under `.kit-backups/`; an existing one is never reused (suffix `-2`, `-3`, ...). */
+async function createBackupDir(novelDir: string, stamp: string): Promise<string> {
+  await mkdir(join(novelDir, BACKUPS_DIR), { recursive: true });
+  for (let n = 1; ; n++) {
+    const dir = join(novelDir, BACKUPS_DIR, n === 1 ? stamp : `${stamp}-${n}`);
+    try {
+      await mkdir(dir);
+      return dir;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+}
+
+/**
+ * Starts the novel over: moves `.nexus/` and the translations folder into `.kit-backups/<date>/` and recreates a
+ * fresh `.nexus/`. Nothing is ever deleted; chapters are never touched. A failure halfway is reported with what was
+ * already moved and where, and nothing is rolled back or recreated.
+ */
+export async function resetProject(
+  novelDir: string,
+  options: ResetOptions = {},
+): Promise<ResetResult> {
+  const move = options.rename ?? rename;
+  const outputDir =
+    options.outputDir === undefined
+      ? ((await readJsonFile(projectPath(novelDir), ProjectConfig))?.translation?.outputDir ??
+        'TRANSLATED_ES')
+      : options.outputDir;
+  // same rules as the project config: a plain folder name, never a path
+  const output = TranslationConfig.shape.outputDir.parse(outputDir);
+  const names = [NEXUS_DIR, output];
+  const present: string[] = [];
+  for (const name of names) if (await exists(join(novelDir, name))) present.push(name);
+
+  const backupDir = await createBackupDir(novelDir, backupStamp(options.now ?? new Date()));
+  const moved: string[] = [];
+  for (const name of present) {
+    try {
+      await move(join(novelDir, name), join(backupDir, name));
+      moved.push(name);
+    } catch (error) {
+      const done = moved.length > 0 ? moved.join(', ') : 'nada';
+      throw new Error(
+        `No se pudo mover "${name}" al respaldo (${(error as Error).message}). ` +
+          `Ya movido a ${backupDir}: ${done}. No se borró nada; revisá esas carpetas antes de reintentar.`,
+        { cause: error },
+      );
+    }
+  }
+  await initProject(novelDir);
+  return { backupDir, moved };
 }

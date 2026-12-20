@@ -72,6 +72,8 @@ export interface TranslationRunner {
   /** Saved text of a chapter, or null when it has no translation. */
   readTranslation(chapter: number): Promise<string | null>;
   setConfig(partial: Partial<TranslationConfig>): Promise<TranslationStatus>;
+  /** True while a chapter is being translated (a Gemini call may be in flight). */
+  isBusy(): boolean;
   /** Resolves when the queue is drained or paused and nothing is in flight (for tests and shutdown). */
   whenIdle(): Promise<void>;
 }
@@ -457,6 +459,7 @@ export function createTranslationRunner(deps: TranslationDeps): TranslationRunne
       notify();
       return status();
     },
+    isBusy: () => loop !== null,
     async whenIdle() {
       while (loop !== null) await loop;
     },

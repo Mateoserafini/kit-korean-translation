@@ -95,6 +95,8 @@ export interface ReviewEngine {
    * `matchedEntityId` of pending and pre-extracted candidates.
    */
   mergeEntity(keepId: string, dropId: string): Promise<EntityRegistry>;
+  /** True while a Gemini call (extraction or summary draft) is in flight. */
+  isBusy(): boolean;
   /** Resolves when no Gemini call is in flight and the queue is drained (for tests and shutdown). */
   whenIdle(): Promise<void>;
 }
@@ -191,6 +193,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
   let runs: RunLog[] | undefined;
   let plan: ChapterPlan | undefined;
   let paused = false;
+  let drafting = 0; // summary-draft calls run outside the queue and are not in `inflight`
   const inflight = new Map<string, Promise<void>>();
   const preAttempted = new Set<string>();
 
@@ -243,6 +246,15 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
 
   async function load(): Promise<void> {
     if (state === undefined) {
+      const stored = await readReviewState(novelDir);
+      state = stored && normalize(stored);
+    } else if (state !== null && (await readReviewState(novelDir)) === null) {
+      // `.nexus/` was removed or replaced outside the app: the cache is stale, start over from disk
+      state = undefined;
+      runs = undefined;
+      plan = undefined;
+      preAttempted.clear();
+      paused = false;
       const stored = await readReviewState(novelDir);
       state = stored && normalize(stored);
     }
@@ -731,6 +743,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       const startedAt = new Date(now()).toISOString();
       const t0 = now();
       let result: GeminiResult<BatchSummaryResult>;
+      drafting++;
       try {
         result = await generate(prepared.request);
       } catch (e) {
@@ -739,6 +752,8 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
           error: e instanceof Error ? e.message : String(e),
           durationMs: now() - t0,
         };
+      } finally {
+        drafting--;
       }
       await enqueue(async () => {
         await logRun(result, { chunk: prepared.chunkInfo, model: prepared.model, startedAt });
@@ -756,6 +771,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       }),
     editEntities: (change) => act(() => editEntitiesLocked(change)),
     mergeEntity: (keepId, dropId) => act(() => mergeEntityLocked(keepId, dropId)),
+    isBusy: () => inflight.size > 0 || drafting > 0,
     async whenIdle() {
       for (;;) {
         const pendingCalls = [...inflight.values()];

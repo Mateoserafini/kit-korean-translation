@@ -62,6 +62,11 @@ export interface KitApi {
     listRuns(novelDir: string): Promise<RunLog[]>;
     listChapters(novelDir: string): Promise<ChapterPlan>;
     readChapter(novelDir: string, chapter: number): Promise<string>;
+    /**
+     * Starts the novel over: moves `.nexus/` and the translations folder to `.kit-backups/<date>/` (nothing is
+     * deleted) and recreates a fresh `.nexus/`. Fails while a Gemini call is in flight.
+     */
+    reset(novelDir: string): Promise<{ backupDir: string; moved: string[] }>;
   };
   gemini: {
     hasKey(): Promise<boolean>;

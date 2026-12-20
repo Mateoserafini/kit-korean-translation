@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, ExtractionResult, Quote } from '@core/index';
 import { costUsd } from '@core/index';
 import type { GenerateRequest } from '../gemini/client';
@@ -11,6 +11,7 @@ import {
   readBatch,
   readEntities,
   readReviewState,
+  resetProject,
   writeBatch,
   writeEntities,
   writeProjectConfig,
@@ -691,5 +692,113 @@ describe('close batch', () => {
     await e.closeBatch({ summary: 'fin', roles: [] });
     expect(await state(e)).toMatchObject({ batchId: 2, phase: 'done' });
     expect(await readBatch(dir, 2)).toMatchObject({ status: 'closed', fromChapter: 7 });
+  });
+});
+
+describe('changes made outside the app', () => {
+  /** Reaches batch 1 chunk 2 with the loop in review, so a stale cache would be visible. */
+  async function advance(e: ReviewEngine): Promise<void> {
+    await e.start();
+    await e.whenIdle();
+    await e.next();
+    await e.whenIdle();
+    expect(await state(e)).toMatchObject({ batchId: 1, chunkId: 2 });
+  }
+
+  async function recreateProject(): Promise<void> {
+    await initProject(dir);
+    await writeProjectConfig(dir, { model: 'test-model', chunkSize: 2, batchSize: 6 });
+    await writeEntities(dir, { version: 1, entities: [sirone, locked] });
+  }
+
+  it('starts from batch 1 chunk 1 when .nexus was deleted by hand and recreated while the engine lives', async () => {
+    const e = await setup();
+    await advance(e);
+    await rm(join(dir, '.nexus'), { recursive: true });
+    await recreateProject();
+    const before = calls.length;
+
+    expect((await e.status()).state).toBeNull();
+    expect((await e.status()).totals.total).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+      costUsd: 0,
+    });
+    const started = await e.start();
+    expect(started.state).toMatchObject({
+      batchId: 1,
+      chunkId: 1,
+      phase: 'extracting',
+      candidates: [],
+      reviewedCount: 0,
+    });
+    await e.whenIdle();
+    expect(calls.length).toBeGreaterThan(before);
+    expect(calls[before]!.chapters).toEqual([1, 2]);
+    expect(await readReviewState(dir)).toMatchObject({ batchId: 1, chunkId: 1 });
+  });
+
+  it('start() also recovers when the cache is stale and nothing asked for the status first', async () => {
+    const e = await setup();
+    await advance(e);
+    await rm(join(dir, '.nexus'), { recursive: true });
+    await recreateProject();
+    const started = await e.start();
+    expect(started.state).toMatchObject({ batchId: 1, chunkId: 1, phase: 'extracting' });
+    await e.whenIdle();
+  });
+
+  it('a new engine after resetProject starts from batch 1 chunk 1 with no candidates', async () => {
+    const e = await setup();
+    await advance(e);
+    await resetProject(dir, { now: new Date(2026, 0, 2, 3, 4, 5) });
+    const fresh = engineFor();
+    expect((await fresh.status()).state).toBeNull();
+    const started = await fresh.start();
+    expect(started.state).toMatchObject({
+      batchId: 1,
+      chunkId: 1,
+      phase: 'extracting',
+      candidates: [],
+    });
+    await fresh.whenIdle();
+  });
+});
+
+describe('isBusy', () => {
+  it('is true while a Gemini call is in flight and false once idle', async () => {
+    const gate = deferred();
+    handler = async () => {
+      await gate.promise;
+      return empty;
+    };
+    const e = await setup();
+    expect(e.isBusy()).toBe(false);
+    await e.start();
+    expect(e.isBusy()).toBe(true);
+    gate.release();
+    await e.whenIdle();
+    expect(e.isBusy()).toBe(false);
+  });
+
+  it('is true while a summary draft call is in flight', async () => {
+    const e = await setup();
+    await e.start();
+    await e.whenIdle();
+    for (let i = 0; i < 2; i++) {
+      await e.next();
+      await e.whenIdle();
+    }
+    expect((await state(e)).phase).toBe('awaiting-close');
+    const gate = deferred();
+    handler = async () => {
+      await gate.promise;
+      return { summary: 'resumen' };
+    };
+    const draft = e.summaryDraft();
+    await vi.waitFor(() => expect(e.isBusy()).toBe(true));
+    gate.release();
+    await draft;
+    expect(e.isBusy()).toBe(false);
   });
 });

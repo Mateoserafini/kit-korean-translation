@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +18,7 @@ import {
   readReviewState,
   readStyleGuide,
   removeNovel,
+  resetProject,
   touchNovel,
   writeBatch,
   writeEntities,
@@ -257,5 +258,133 @@ describe('novel list', () => {
     await writeFile(join(dir, 'novels.json'), 'nope');
     await expect(addNovel(dir, join(dir, 'x'))).rejects.toThrow(/novels\.json/);
     expect(await readFile(join(dir, 'novels.json'), 'utf8')).toBe('nope');
+  });
+});
+
+describe('resetProject', () => {
+  const when = new Date(2026, 4, 17, 9, 5, 7); // local time
+  const stamp = '2026-05-17_09-05-07';
+  const exists = (p: string) =>
+    stat(p).then(
+      () => true,
+      () => false,
+    );
+
+  async function populate(): Promise<void> {
+    await initProject(dir);
+    await writeBatch(dir, batch());
+    await writeReviewState(dir, {
+      batchId: 1,
+      chunkId: 2,
+      phase: 'reviewing',
+      candidates: [],
+      preExtracted: null,
+      reviewedCount: 0,
+    });
+    await mkdir(join(dir, 'TRANSLATED_ES'));
+    await writeFile(join(dir, 'TRANSLATED_ES', 'Novela - Arco (1) - Cap 0001.txt'), 'traducción');
+    await writeFile(join(dir, 'Chapter - 1 - a.txt'), '가');
+  }
+
+  it('moves .nexus and the translations into a dated backup and recreates a fresh .nexus', async () => {
+    await populate();
+    const before = {
+      batch: await text('batches', 'batch_01.json'),
+      entities: await text('entities.json'),
+      state: await text('review-state.json'),
+    };
+    const result = await resetProject(dir, { now: when });
+    expect(result).toEqual({
+      backupDir: join(dir, '.kit-backups', stamp),
+      moved: ['.nexus', 'TRANSLATED_ES'],
+    });
+    const backup = (...p: string[]) => join(result.backupDir, ...p);
+    // never deleted: byte-identical content in the backup
+    expect(await readFile(backup('.nexus', 'batches', 'batch_01.json'), 'utf8')).toBe(before.batch);
+    expect(await readFile(backup('.nexus', 'entities.json'), 'utf8')).toBe(before.entities);
+    expect(await readFile(backup('.nexus', 'review-state.json'), 'utf8')).toBe(before.state);
+    expect(
+      await readFile(backup('TRANSLATED_ES', 'Novela - Arco (1) - Cap 0001.txt'), 'utf8'),
+    ).toBe('traducción');
+    // fresh project, translations folder gone from its place, chapters untouched
+    expect(await exists(join(dir, 'TRANSLATED_ES'))).toBe(false);
+    expect(await readReviewState(dir)).toBeNull();
+    expect(await listBatches(dir)).toEqual([]);
+    expect(await listRuns(dir)).toEqual([]);
+    expect((await readEntities(dir)).entities).toEqual([]);
+    expect(await readFile(join(dir, 'Chapter - 1 - a.txt'), 'utf8')).toBe('가');
+  });
+
+  it('works when the translations folder does not exist', async () => {
+    await initProject(dir);
+    const result = await resetProject(dir, { now: when });
+    expect(result.moved).toEqual(['.nexus']);
+    expect(await exists(join(result.backupDir, '.nexus', 'project.json'))).toBe(true);
+    expect(await exists(join(dir, '.nexus', 'project.json'))).toBe(true);
+  });
+
+  it('uses the configured output folder, or the one passed in', async () => {
+    await initProject(dir);
+    await writeProjectConfig(dir, { translation: { outputDir: 'ES_OUT' } });
+    await mkdir(join(dir, 'ES_OUT'));
+    await mkdir(join(dir, 'TRANSLATED_ES'));
+    const first = await resetProject(dir, { now: when });
+    expect(first.moved).toEqual(['.nexus', 'ES_OUT']);
+    expect(await exists(join(dir, 'TRANSLATED_ES'))).toBe(true);
+    const second = await resetProject(dir, { now: when, outputDir: 'TRANSLATED_ES' });
+    expect(second.moved).toEqual(['.nexus', 'TRANSLATED_ES']);
+  });
+
+  it('adds a suffix instead of merging when the backup name is taken', async () => {
+    await initProject(dir);
+    const first = await resetProject(dir, { now: when });
+    await mkdir(join(dir, 'TRANSLATED_ES'));
+    await writeFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'nuevo');
+    const second = await resetProject(dir, { now: when });
+    expect(first.backupDir).toBe(join(dir, '.kit-backups', stamp));
+    expect(second.backupDir).toBe(join(dir, '.kit-backups', `${stamp}-2`));
+    expect(await exists(join(first.backupDir, 'TRANSLATED_ES'))).toBe(false);
+    expect(await readFile(join(second.backupDir, 'TRANSLATED_ES', 'x.txt'), 'utf8')).toBe('nuevo');
+  });
+
+  it('rejects an output folder that is not a plain folder name and moves nothing', async () => {
+    await initProject(dir);
+    for (const outputDir of ['..', '../x', 'a/b', '.nexus', 'C:']) {
+      await expect(resetProject(dir, { now: when, outputDir })).rejects.toThrow();
+    }
+    expect(await exists(join(dir, '.kit-backups'))).toBe(false);
+    expect(await exists(join(dir, '.nexus', 'project.json'))).toBe(true);
+  });
+
+  it('reports what was moved and where when a step fails halfway, without deleting or recreating', async () => {
+    await initProject(dir);
+    await mkdir(join(dir, 'TRANSLATED_ES'));
+    await writeFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'traducción');
+    const backupDir = join(dir, '.kit-backups', stamp);
+    const failSecond = async (from: string, to: string) => {
+      if (from.endsWith('TRANSLATED_ES')) throw new Error('EPERM: locked');
+      await rename(from, to);
+    };
+    const error = await resetProject(dir, { now: when, rename: failSecond }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(error?.message).toContain('TRANSLATED_ES');
+    expect(error?.message).toContain('EPERM: locked');
+    expect(error?.message).toContain(backupDir);
+    expect(error?.message).toContain('.nexus');
+    // .nexus is in the backup, the translations never left, and nothing was recreated
+    expect(await exists(join(backupDir, '.nexus', 'project.json'))).toBe(true);
+    expect(await readFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'utf8')).toBe('traducción');
+    expect(await exists(join(dir, '.nexus'))).toBe(false);
+  });
+
+  it('listChapters ignores the .kit-backups folder', async () => {
+    await initProject(dir);
+    await writeFile(join(dir, 'Chapter - 1 - a.txt'), '가');
+    await resetProject(dir, { now: when });
+    await mkdir(join(dir, '.kit-backups', 'x'), { recursive: true });
+    await writeFile(join(dir, '.kit-backups', 'x', 'Chapter - 9 - z.txt'), '나');
+    expect((await listChapters(dir)).chapters.map((c) => c.number)).toEqual([1]);
   });
 });

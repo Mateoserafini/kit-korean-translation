@@ -6,7 +6,7 @@ import { ScreenHeader } from '@renderer/components/ScreenHeader';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
 import { errorMessage } from '@renderer/lib/errors';
-import { parseModel, withModel } from './model';
+import { isResetConfirmed, parseModel, RESET_WORD, withModel } from './model';
 
 export function SettingsScreen() {
   const { novel } = useNovel();
@@ -17,7 +17,10 @@ export function SettingsScreen() {
         <div className="flex max-w-xl flex-col gap-8">
           <ApiKeySection />
           {novel ? (
-            <NovelSection key={novel.path} novelPath={novel.path} title={novel.title} />
+            <>
+              <NovelSection key={novel.path} novelPath={novel.path} title={novel.title} />
+              <ResetSection key={`reset-${novel.path}`} novelPath={novel.path} />
+            </>
           ) : (
             <NovelSectionDisabled />
           )}
@@ -255,6 +258,102 @@ function ConfigForm({
         los glosarios congelados.
       </p>
     </>
+  );
+}
+
+function ResetSection({ novelPath }: { novelPath: string }) {
+  const { reload } = useNovel();
+  const [armed, setArmed] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [backupDir, setBackupDir] = useState<string | null>(null);
+
+  async function reset() {
+    setBusy(true);
+    setError(null);
+    setBackupDir(null);
+    try {
+      const result = await window.api.project.reset(novelPath);
+      setBackupDir(result.backupDir);
+      setArmed(false);
+      setWord('');
+      reload();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="reset-title" className="flex flex-col gap-3">
+      <h2 id="reset-title" className="text-base font-semibold">
+        Reiniciar novela
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        Para volver a empezar de cero. Mueve <code>.nexus</code> (glosario, lotes, estado del bucle,
+        logs y costos) y la carpeta de traducciones a <code>.kit-backups/&lt;fecha&gt;</code> dentro
+        de la carpeta de la novela. No se borra nada y los capítulos nunca se tocan.
+      </p>
+      {!armed ? (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setArmed(true);
+              setBackupDir(null);
+              setError(null);
+            }}
+          >
+            Reiniciar novela…
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isResetConfirmed(word)) void reset();
+          }}
+        >
+          <label htmlFor="reset-word" className="text-muted-foreground text-xs">
+            Escribe {RESET_WORD} para confirmar
+          </label>
+          <Input
+            id="reset-word"
+            autoComplete="off"
+            spellCheck={false}
+            value={word}
+            onChange={(e) => setWord(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" variant="destructive" disabled={busy || !isResetConfirmed(word)}>
+              Reiniciar ahora
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setArmed(false);
+                setWord('');
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </form>
+      )}
+      {backupDir ? (
+        <p role="status" className="text-status-match text-sm">
+          Novela reiniciada. Lo anterior quedó en <code className="break-all">{backupDir}</code>
+        </p>
+      ) : null}
+      {error ? <ErrorNotice title="No se pudo reiniciar la novela" message={error} /> : null}
+    </section>
   );
 }
 

@@ -15,6 +15,8 @@ export type ChapterCount =
 interface NovelContextValue {
   novel: CurrentNovel | null;
   chapters: ChapterCount | null;
+  /** Re-opens the project and recounts the chapters (after the folder changed under the app). */
+  reload(): void;
   select(entry: NovelEntry): void;
   clear(): void;
 }
@@ -32,6 +34,7 @@ export function NovelProvider({ children }: { children: ReactNode }) {
     return path ? { path, title: baseName(path) } : null;
   });
   const [result, setResult] = useState<{ path: string; state: ChapterCount } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const path = novel?.path ?? null;
 
   // Opening the project validates the folder and creates `.nexus/` when missing.
@@ -52,7 +55,7 @@ export function NovelProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, reloadKey]);
 
   // A remembered novel that is no longer in the list is dropped; otherwise its real title is used.
   useEffect(() => {
@@ -83,6 +86,8 @@ export function NovelProvider({ children }: { children: ReactNode }) {
     setNovel({ path: entry.path, title: entry.title });
   }, []);
 
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
   const clear = useCallback(() => {
     saveSelectedNovel(localStorage, null);
     setNovel(null);
@@ -94,8 +99,8 @@ export function NovelProvider({ children }: { children: ReactNode }) {
       : result?.path === novel.path
         ? result.state
         : { status: 'loading' };
-    return { novel, chapters, select, clear };
-  }, [novel, result, select, clear]);
+    return { novel, chapters, reload, select, clear };
+  }, [novel, result, reload, select, clear]);
   return <NovelContext.Provider value={value}>{children}</NovelContext.Provider>;
 }
 

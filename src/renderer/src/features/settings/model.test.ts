@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseModel, withModel } from './model';
+import { isResetConfirmed, parseModel, withModel } from './model';
 
 describe('parseModel', () => {
   it('trims a valid model name', () => {
@@ -21,5 +21,17 @@ describe('withModel', () => {
       chunkSize: 5,
       batchSize: 25,
     });
+  });
+});
+
+describe('isResetConfirmed', () => {
+  it('accepts only the word REINICIAR, ignoring surrounding spaces', () => {
+    expect(isResetConfirmed('REINICIAR')).toBe(true);
+    expect(isResetConfirmed('  REINICIAR ')).toBe(true);
+  });
+  it('rejects anything else, including other letter cases', () => {
+    for (const text of ['', 'reiniciar', 'REINICIA', 'REINICIAR YA', 'si']) {
+      expect(isResetConfirmed(text)).toBe(false);
+    }
   });
 });

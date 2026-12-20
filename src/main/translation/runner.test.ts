@@ -10,6 +10,7 @@ import {
   listRuns,
   readArcTitles,
   readProjectConfig,
+  resetProject,
   writeBatch,
   writeEntities,
   writeProjectConfig,
@@ -391,5 +392,38 @@ describe('English reference and config', () => {
       [5, 3, false, undefined],
       [6, 3, false, undefined],
     ]);
+  });
+});
+
+describe('isBusy', () => {
+  it('is true while a chapter is being translated and false once idle', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    reply = async (_req, chapter) => {
+      await gate;
+      return ok(`Cuerpo ${chapter}.`);
+    };
+    expect(runner.isBusy()).toBe(false);
+    await runner.start([1]);
+    expect(runner.isBusy()).toBe(true);
+    release();
+    await runner.whenIdle();
+    expect(runner.isBusy()).toBe(false);
+  });
+});
+
+describe('after a project reset', () => {
+  it('a new runner sees no translated chapters and no previous runs', async () => {
+    await runner.start([1]);
+    await runner.whenIdle();
+    expect((await runner.status()).chapters[0]!.translatedFile).toBeDefined();
+    await resetProject(novel, { now: new Date(2026, 0, 2, 3, 4, 5) });
+    expect(await readdir(join(novel, '.kit-backups'))).toHaveLength(1);
+    build();
+    const status = await runner.status();
+    expect(status.chapters.every((c) => c.translatedFile === undefined)).toBe(true);
+    expect(status.runner).toMatchObject({ running: false, queue: [], done: [], failed: [] });
+    expect(status.totals.total.costUsd).toBe(0);
+    expect(status.config.spanishTitle).toBeNull();
   });
 });

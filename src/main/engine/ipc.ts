@@ -29,6 +29,10 @@ const candidateId = z.string().min(1);
 /** Review loop and Gemini key IPC. The API key only travels renderer -> main, never back. */
 export function registerEngineIpc(): {
   engineFor: (novelDir: string) => ReviewEngine;
+  /** The cached engine of a novel, without creating one. */
+  peekEngine: (novelDir: string) => ReviewEngine | undefined;
+  /** Forgets the cached engine; the next `engineFor` builds a fresh one that reads from disk. */
+  dropEngine: (novelDir: string) => void;
   generate: ReturnType<typeof createGeminiClient>['generate'];
 } {
   const keyStore = createElectronSecrets();
@@ -104,5 +108,10 @@ export function registerEngineIpc(): {
   );
   ipcMain.handle('gemini:clearKey', () => keyStore.clearApiKey());
 
-  return { engineFor, generate: (req) => client.generate(req) };
+  return {
+    engineFor,
+    peekEngine: (novelDir) => engines.get(novelDir),
+    dropEngine: (novelDir) => void engines.delete(novelDir),
+    generate: (req) => client.generate(req),
+  };
 }

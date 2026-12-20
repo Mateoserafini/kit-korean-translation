@@ -5,18 +5,27 @@ import type { ReviewEngine } from '../engine/engine';
 import { knownNovel } from '../engine/ipc';
 import type { TranslationUpdate } from '../engine/types';
 import type { GenerateRequest } from '../gemini/client';
+import { resetNovel } from './reset';
+import type { ReviewUpdate } from '../engine/types';
 import { createTranslationRunner, type TranslationRunner } from './runner';
 import type { GeminiResult } from '@core/index';
 
 export interface TranslationIpcDeps {
   engineFor: (novelDir: string) => ReviewEngine;
+  peekEngine: (novelDir: string) => ReviewEngine | undefined;
+  dropEngine: (novelDir: string) => void;
   generate: <T>(req: GenerateRequest<T>) => Promise<GeminiResult<T>>;
 }
 
 const none = z.undefined();
 
 /** Translation IPC. Run logs go through the novel's review engine queue; the renderer may only use known novels. */
-export function registerTranslationIpc({ engineFor, generate }: TranslationIpcDeps): void {
+export function registerTranslationIpc({
+  engineFor,
+  peekEngine,
+  dropEngine,
+  generate,
+}: TranslationIpcDeps): void {
   const runners = new Map<string, TranslationRunner>();
 
   const runnerFor = (novelDir: string): TranslationRunner => {
@@ -47,6 +56,31 @@ export function registerTranslationIpc({ engineFor, generate }: TranslationIpcDe
       fn(runnerFor(await knownNovel(novelDir)), schema.parse(payload)),
     );
   }
+
+  // Starting over: lives here because it needs both per-novel caches (engine and runner).
+  ipcMain.handle('project:reset', async (_event, input: unknown) => {
+    const novelDir = await knownNovel(input);
+    const result = await resetNovel(novelDir, {
+      engine: peekEngine(novelDir),
+      runner: runners.get(novelDir),
+      drop: () => {
+        dropEngine(novelDir);
+        runners.delete(novelDir);
+      },
+    });
+    // open screens refresh from the fresh instances
+    const [review, translation] = await Promise.all([
+      engineFor(novelDir).status(),
+      runnerFor(novelDir).status(),
+    ]);
+    const reviewUpdate: ReviewUpdate = { novelDir, status: review };
+    const translationUpdate: TranslationUpdate = { novelDir, status: translation };
+    for (const w of BrowserWindow.getAllWindows()) {
+      w.webContents.send('review:updated', reviewUpdate);
+      w.webContents.send('translation:updated', translationUpdate);
+    }
+    return result;
+  });
 
   const chapter = z.number().int().nonnegative();
   handle('translation:status', none, (r) => r.status());
