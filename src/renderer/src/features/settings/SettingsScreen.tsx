@@ -268,14 +268,17 @@ function ResetSection({ novelPath }: { novelPath: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backupDir, setBackupDir] = useState<string | null>(null);
+  const [settingsReset, setSettingsReset] = useState(false);
 
   async function reset() {
     setBusy(true);
     setError(null);
     setBackupDir(null);
+    setSettingsReset(false);
     try {
       const result = await window.api.project.reset(novelPath);
       setBackupDir(result.backupDir);
+      setSettingsReset(result.settings === 'defaults');
       setArmed(false);
       setWord('');
       reload();
@@ -350,6 +353,12 @@ function ResetSection({ novelPath }: { novelPath: string }) {
       {backupDir ? (
         <p role="status" className="text-status-match text-sm">
           Novela reiniciada. Lo anterior quedó en <code className="break-all">{backupDir}</code>
+        </p>
+      ) : null}
+      {backupDir && settingsReset ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          No había una configuración válida de la novela, así que se usaron los valores por defecto
+          (modelo, tamaños y traducción). La anterior quedó en el respaldo.
         </p>
       ) : null}
       {error ? <ErrorNotice title="No se pudo reiniciar la novela" message={error} /> : null}

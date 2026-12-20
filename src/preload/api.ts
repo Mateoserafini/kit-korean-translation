@@ -66,7 +66,9 @@ export interface KitApi {
      * Starts the novel over: moves `.nexus/` and the translations folder to `.kit-backups/<date>/` (nothing is
      * deleted) and recreates a fresh `.nexus/`. Fails while a Gemini call is in flight.
      */
-    reset(novelDir: string): Promise<{ backupDir: string; moved: string[] }>;
+    reset(
+      novelDir: string,
+    ): Promise<{ backupDir: string; moved: string[]; settings: 'kept' | 'defaults' }>;
   };
   gemini: {
     hasKey(): Promise<boolean>;

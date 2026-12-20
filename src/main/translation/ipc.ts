@@ -73,16 +73,21 @@ export function registerTranslationIpc({
         },
       }),
     );
-    // open screens refresh from the fresh instances
-    const [review, translation] = await Promise.all([
-      engineFor(novelDir).status(),
-      runnerFor(novelDir).status(),
-    ]);
-    const reviewUpdate: ReviewUpdate = { novelDir, status: review };
-    const translationUpdate: TranslationUpdate = { novelDir, status: translation };
-    for (const w of BrowserWindow.getAllWindows()) {
-      w.webContents.send('review:updated', reviewUpdate);
-      w.webContents.send('translation:updated', translationUpdate);
+    // open screens refresh from the fresh instances; the reset already succeeded, so a failed
+    // refresh must not report it as failed (the screens reload on their next call anyway)
+    try {
+      const [review, translation] = await Promise.all([
+        engineFor(novelDir).status(),
+        runnerFor(novelDir).status(),
+      ]);
+      const reviewUpdate: ReviewUpdate = { novelDir, status: review };
+      const translationUpdate: TranslationUpdate = { novelDir, status: translation };
+      for (const w of BrowserWindow.getAllWindows()) {
+        w.webContents.send('review:updated', reviewUpdate);
+        w.webContents.send('translation:updated', translationUpdate);
+      }
+    } catch {
+      // ignored on purpose: see above
     }
     return result;
   });
