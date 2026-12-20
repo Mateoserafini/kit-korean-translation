@@ -31,7 +31,7 @@ Capturas: pendientes.
 
 La barra lateral tiene: Novelas · Bucle · Lotes · Traducir · Entidades · Guía de estilo · Exportar · Ajustes. Salvo Novelas y Ajustes, las pantallas requieren una novela seleccionada.
 
-1. **Ajustes.** Pega tu API key y usa "Guardar clave". Se guarda cifrada con el sistema operativo (`safeStorage` de Electron), nunca en archivos del proyecto ni en logs. Acá también se elige el modelo de la novela ("Guardar modelo").
+1. **Ajustes.** Pega tu API key y usa "Guardar clave". Se guarda cifrada con el sistema operativo (`safeStorage` de Electron), nunca en archivos del proyecto ni en logs. Acá también se elige el modelo de la novela ("Guardar modelo") y está **"Reiniciar novela"**: mueve `.nexus` (glosario, lotes, estado del bucle, logs y costos) y la carpeta de traducciones a `.kit-backups/<fecha>` dentro de la carpeta de la novela, y deja la novela lista para empezar de cero. Nunca borra nada ni toca los capítulos; pide escribir `REINICIAR` para confirmar y no se puede usar mientras hay una extracción o traducción en curso.
 2. **Novelas.** "Abrir carpeta" con los `.txt` de la novela. Los archivos deben llamarse `Chapter - N - ...` (por ejemplo `Chapter - 1 - 마법을 만나다 (1).txt`); el orden sale solo del número `N`. La app recuerda las novelas abiertas.
 3. **Bucle.** Es la pantalla principal. Extrae un tramo de 5 capítulos y muestra los candidatos con su cita en coreano. Atajos:
    - **A** aprobar · **E** editar · **M** fusionar con una entidad existente · **D** descartar · **→** siguiente tramo.
@@ -67,7 +67,7 @@ Todo vive dentro de la carpeta de cada novela:
   runs/NNNN.json         log de cada llamada: tramo, modelo, tokens, costo, finishReason, error
 ```
 
-Las traducciones quedan en `<carpeta de la novela>/TRANSLATED_ES/`. La lista de novelas abiertas queda en los datos de usuario de la app. Los capítulos y los glosarios del usuario **nunca se suben al repo** (`.nexus/` está en `.gitignore`).
+Las traducciones quedan en `<carpeta de la novela>/TRANSLATED_ES/` y los respaldos de "Reiniciar novela" en `<carpeta de la novela>/.kit-backups/`. La lista de novelas abiertas queda en los datos de usuario de la app. Los capítulos y los glosarios del usuario **nunca se suben al repo** (`.nexus/` está en `.gitignore`).
 
 ## Comandos
 

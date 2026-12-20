@@ -1,5 +1,12 @@
 # Decisiones
 
+## 2026-12-21: Sesión 5, reiniciar novela
+
+- **Cambios desde GitHub:** se trajeron dos ediciones del README hechas en la web (`76d13f4`, `bd03c98`); la intro se actualizó para decir que la app traduce (`0349007`).
+- **Bug del estado en memoria:** el motor del bucle y el de traducción guardan el estado de cada novela en memoria mientras la app está abierta. Si `.nexus` se borraba a mano, la app seguía creyendo que el glosario ya estaba extraído. Ahora el motor vuelve a leer del disco cuando `review-state.json` desaparece.
+- **Reiniciar novela (Ajustes):** mueve `.nexus` y la carpeta de traducciones a `.kit-backups/<fecha>` con `rename`, nunca borra, no toca los capítulos y descarta los motores en memoria. Se niega si hay una llamada en curso. Pide escribir `REINICIAR`. Commit `0c3d710`.
+- **Datos del usuario:** el usuario borró a propósito `TRANSLATED_ES` y `.translator_project` para empezar de cero; la traducción arranca sin muestras de estilo propias (solo reglas y guía de estilo).
+
 ## 2026-12-14: Sesión 4, traducción de capítulos
 
 - **Cambio de alcance:** la traducción de capítulos deja de estar fuera de alcance (`intent.md`, `CLAUDE.md`). Pedido del usuario: un botón para traducir que mantenga su estilo, natural y no rimbombante. Diseño en `spec.md` §4b; seguimiento en `odd/tasks/translation.md`.
