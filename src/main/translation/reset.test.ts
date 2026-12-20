@@ -1,9 +1,9 @@
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initProject } from '../storage';
-import { BUSY_MESSAGE, resetNovel } from './reset';
+import { BUSY_MESSAGE, createResetLock, RESET_LOCKED_MESSAGE, resetNovel } from './reset';
 
 let dir: string;
 beforeEach(async () => {
@@ -58,5 +58,51 @@ describe('resetNovel', () => {
   it('works when no engine or runner was ever created for the novel', async () => {
     const result = await resetNovel(dir, { drop: () => undefined });
     expect(result.moved).toEqual(['.nexus']);
+  });
+
+  it('reports the settings as kept', async () => {
+    const result = await resetNovel(dir, { drop: () => undefined });
+    expect(result.settings).toBe('kept');
+  });
+});
+
+describe('reset lock', () => {
+  it('rejects a second reset and engine/runner requests during the move, and works after release', async () => {
+    const lock = createResetLock();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => (entered = resolve));
+    const blockedRename = async (from: string, to: string) => {
+      entered();
+      await gate;
+      await rename(from, to);
+    };
+    const first = lock.run(dir, () =>
+      resetNovel(dir, { drop: () => undefined }, undefined, blockedRename),
+    );
+    await started;
+
+    expect(RESET_LOCKED_MESSAGE).toBe('Reiniciando la novela, probá de nuevo en un momento');
+    await expect(lock.run(dir, async () => 'x')).rejects.toThrow(RESET_LOCKED_MESSAGE);
+    expect(() => lock.assertFree(dir)).toThrow(RESET_LOCKED_MESSAGE);
+    expect(() => lock.assertFree(join(dir, 'otra'))).not.toThrow();
+
+    release();
+    const result = await first;
+    expect(result.moved).toEqual(['.nexus']);
+    expect(() => lock.assertFree(dir)).not.toThrow();
+    await expect(lock.run(dir, async () => 'ok')).resolves.toBe('ok');
+  });
+
+  it('releases the lock when the reset fails', async () => {
+    const lock = createResetLock();
+    const failing = async () => {
+      throw new Error('EPERM');
+    };
+    await expect(
+      lock.run(dir, () => resetNovel(dir, { drop: () => undefined }, undefined, failing)),
+    ).rejects.toThrow(/EPERM/);
+    expect(() => lock.assertFree(dir)).not.toThrow();
   });
 });

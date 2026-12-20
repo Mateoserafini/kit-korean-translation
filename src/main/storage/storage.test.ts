@@ -297,6 +297,7 @@ describe('resetProject', () => {
     expect(result).toEqual({
       backupDir: join(dir, '.kit-backups', stamp),
       moved: ['.nexus', 'TRANSLATED_ES'],
+      settings: 'kept',
     });
     const backup = (...p: string[]) => join(result.backupDir, ...p);
     // never deleted: byte-identical content in the backup
@@ -377,6 +378,94 @@ describe('resetProject', () => {
     expect(await exists(join(backupDir, '.nexus', 'project.json'))).toBe(true);
     expect(await readFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'utf8')).toBe('traducción');
     expect(await exists(join(dir, '.nexus'))).toBe(false);
+  });
+
+  it('keeps the novel settings and the style guide, and starts the rest empty', async () => {
+    await populate();
+    const config = {
+      model: 'otro-modelo',
+      chunkSize: 3,
+      batchSize: 10,
+      translation: { spanishTitle: 'Mi novela', outputDir: 'ES_OUT', englishDir: 'Ingles' },
+    };
+    await writeProjectConfig(dir, config);
+    await writeStyleGuide(dir, 'mi guía editada');
+    await writeEntities(dir, { version: 1, entities: [entity] });
+    await appendRun(dir, run);
+    await mkdir(join(dir, 'ES_OUT'));
+    const result = await resetProject(dir, { now: when });
+    expect(result.settings).toBe('kept');
+    expect(await readProjectConfig(dir)).toEqual(config);
+    expect(await readStyleGuide(dir)).toBe('mi guía editada');
+    expect(result.moved).toEqual(['.nexus', 'ES_OUT']);
+    // copied, not moved: the backup keeps its own copies
+    expect(await readFile(join(result.backupDir, '.nexus', 'style-guide.md'), 'utf8')).toBe(
+      'mi guía editada',
+    );
+    expect(await exists(join(result.backupDir, '.nexus', 'project.json'))).toBe(true);
+    expect((await readEntities(dir)).entities).toEqual([]);
+    expect(await listBatches(dir)).toEqual([]);
+    expect(await listRuns(dir)).toEqual([]);
+    expect(await readReviewState(dir)).toBeNull();
+    expect(await exists(nexus('arcs.json'))).toBe(false);
+  });
+
+  it('falls back to defaults and says so when project.json is invalid or missing', async () => {
+    await initProject(dir);
+    await writeStyleGuide(dir, 'guía');
+    await writeFile(nexus('project.json'), '{"chunkSize":-1}');
+    const invalid = await resetProject(dir, { now: when });
+    expect(invalid.settings).toBe('defaults');
+    expect((await readProjectConfig(dir)).model).toBe('gemini-4-hydrogen');
+    expect(await readFile(join(invalid.backupDir, '.nexus', 'project.json'), 'utf8')).toBe(
+      '{"chunkSize":-1}',
+    );
+    expect(await readStyleGuide(dir)).toBe('guía');
+
+    await rm(nexus('project.json'));
+    await rm(nexus('style-guide.md'));
+    const missing = await resetProject(dir, { now: when });
+    expect(missing.settings).toBe('defaults');
+    expect(await readStyleGuide(dir)).toBe(DEFAULT_STYLE_GUIDE);
+  });
+
+  it('rejects every unsafe output folder, moving nothing and creating no backups folder', async () => {
+    await populate();
+    for (const outputDir of ['..', '../x', '.nexus', '.kit-backups', 'a/b', 'C:\\x', '']) {
+      await expect(resetProject(dir, { now: when, outputDir })).rejects.toThrow();
+    }
+    expect(await exists(join(dir, '.kit-backups'))).toBe(false);
+    expect(await exists(join(dir, '.nexus', 'project.json'))).toBe(true);
+    expect(await exists(join(dir, 'TRANSLATED_ES'))).toBe(true);
+  });
+
+  it('keeps the first backup intact when a second reset with the same date fails on the second move', async () => {
+    await populate();
+    const first = await resetProject(dir, { now: when });
+    expect(first.backupDir).toBe(join(dir, '.kit-backups', stamp));
+    await mkdir(join(dir, 'TRANSLATED_ES'));
+    await writeFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'nueva');
+    const failSecond = async (from: string, to: string) => {
+      if (from.endsWith('TRANSLATED_ES')) throw new Error('EPERM: locked');
+      await rename(from, to);
+    };
+    const error = await resetProject(dir, { now: when, rename: failSecond }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    const secondDir = join(dir, '.kit-backups', `${stamp}-2`);
+    expect(error?.message).toContain(secondDir);
+    expect(error?.message).toContain('Ya movido a');
+    expect(error?.message).toContain('.nexus');
+    expect(await exists(join(secondDir, '.nexus', 'project.json'))).toBe(true);
+    expect(await readFile(join(dir, 'TRANSLATED_ES', 'x.txt'), 'utf8')).toBe('nueva');
+    expect(
+      await readFile(
+        join(first.backupDir, 'TRANSLATED_ES', 'Novela - Arco (1) - Cap 0001.txt'),
+        'utf8',
+      ),
+    ).toBe('traducción');
+    expect(await exists(join(first.backupDir, '.nexus', 'batches', 'batch_01.json'))).toBe(true);
   });
 
   it('listChapters ignores the .kit-backups folder', async () => {

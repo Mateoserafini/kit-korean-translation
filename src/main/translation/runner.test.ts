@@ -424,6 +424,7 @@ describe('after a project reset', () => {
     expect(status.chapters.every((c) => c.translatedFile === undefined)).toBe(true);
     expect(status.runner).toMatchObject({ running: false, queue: [], done: [], failed: [] });
     expect(status.totals.total.costUsd).toBe(0);
-    expect(status.config.spanishTitle).toBeNull();
+    // settings survive the reset (decisiones.md, sesión 5): the title stays
+    expect(status.config.spanishTitle).toBe('Novela ES');
   });
 });

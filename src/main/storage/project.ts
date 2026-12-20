@@ -197,6 +197,8 @@ export interface ResetResult {
   backupDir: string;
   /** Names (inside the novel folder) of the folders that were moved into `backupDir`. */
   moved: string[];
+  /** `kept`: the previous `project.json` was carried over; `defaults`: it was missing or invalid (it stays in the backup). */
+  settings: 'kept' | 'defaults';
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -220,9 +222,19 @@ async function createBackupDir(novelDir: string, stamp: string): Promise<string>
   }
 }
 
+/** The previous `project.json`, or null when it is missing or invalid (the reset must not crash on it). */
+async function readPreviousConfig(novelDir: string): Promise<ProjectConfig | null> {
+  try {
+    return await readJsonFile(projectPath(novelDir), ProjectConfig);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Starts the novel over: moves `.nexus/` and the translations folder into `.kit-backups/<date>/` and recreates a
- * fresh `.nexus/`. Nothing is ever deleted; chapters are never touched. A failure halfway is reported with what was
+ * fresh `.nexus/` that keeps the novel settings (`project.json`) and the style guide, copied from the old ones.
+ * Nothing is ever deleted; chapters are never touched. A failure halfway is reported with what was
  * already moved and where, and nothing is rolled back or recreated.
  */
 export async function resetProject(
@@ -230,13 +242,14 @@ export async function resetProject(
   options: ResetOptions = {},
 ): Promise<ResetResult> {
   const move = options.rename ?? rename;
-  const outputDir =
-    options.outputDir === undefined
-      ? ((await readJsonFile(projectPath(novelDir), ProjectConfig))?.translation?.outputDir ??
-        'TRANSLATED_ES')
-      : options.outputDir;
+  const previous = await readPreviousConfig(novelDir);
+  const outputDir = options.outputDir ?? previous?.translation?.outputDir ?? 'TRANSLATED_ES';
   // same rules as the project config: a plain folder name, never a path
   const output = TranslationConfig.shape.outputDir.parse(outputDir);
+  const previousStyle = await readFile(stylePath(novelDir), 'utf8').catch((error: unknown) => {
+    if (isNotFound(error)) return null;
+    throw error;
+  });
   const names = [NEXUS_DIR, output];
   const present: string[] = [];
   for (const name of names) if (await exists(join(novelDir, name))) present.push(name);
@@ -256,6 +269,8 @@ export async function resetProject(
       );
     }
   }
+  if (previous) await writeProjectConfig(novelDir, previous);
+  if (previousStyle !== null) await writeStyleGuide(novelDir, previousStyle);
   await initProject(novelDir);
-  return { backupDir, moved };
+  return { backupDir, moved, settings: previous ? 'kept' : 'defaults' };
 }

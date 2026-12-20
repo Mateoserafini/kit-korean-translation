@@ -12,6 +12,7 @@ import {
 import { createGeminiClient } from '../gemini/client';
 import { createElectronSecrets } from '../gemini/electronSecrets';
 import { findNovel } from '../storage/novels';
+import { createResetLock, type ResetLock } from '../translation/reset';
 import { createReviewEngine, type ReviewEngine } from './engine';
 import type { ReviewUpdate } from './types';
 
@@ -28,6 +29,8 @@ const candidateId = z.string().min(1);
 
 /** Review loop and Gemini key IPC. The API key only travels renderer -> main, never back. */
 export function registerEngineIpc(): {
+  /** Shared by engine and runner: held while a reset moves a novel's folders. */
+  resetLock: ResetLock;
   engineFor: (novelDir: string) => ReviewEngine;
   /** The cached engine of a novel, without creating one. */
   peekEngine: (novelDir: string) => ReviewEngine | undefined;
@@ -38,8 +41,10 @@ export function registerEngineIpc(): {
   const keyStore = createElectronSecrets();
   const client = createGeminiClient({ loadApiKey: () => keyStore.loadApiKey() });
   const engines = new Map<string, ReviewEngine>();
+  const resetLock = createResetLock();
 
   const engineFor = (novelDir: string): ReviewEngine => {
+    resetLock.assertFree(novelDir);
     let engine = engines.get(novelDir);
     if (!engine) {
       engine = createReviewEngine({
@@ -109,6 +114,7 @@ export function registerEngineIpc(): {
   ipcMain.handle('gemini:clearKey', () => keyStore.clearApiKey());
 
   return {
+    resetLock,
     engineFor,
     peekEngine: (novelDir) => engines.get(novelDir),
     dropEngine: (novelDir) => void engines.delete(novelDir),
