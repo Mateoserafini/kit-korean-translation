@@ -1,8 +1,8 @@
 # Kit Korean Translation
 
-App de escritorio para armar **glosarios por lote** de novelas web coreanas (personajes, habilidades, lugares y términos), con revisión humana en un bucle rápido y sin spoilers entre lotes. La traducción de capítulos queda fuera por ahora(ya en proseso de implemntacion).
+App de escritorio para armar **glosarios por lote** de novelas web coreanas (personajes, habilidades, lugares y términos), con revisión humana en un bucle rápido y sin spoilers entre lotes. Con el glosario de cada lote ya cerrado, también **traduce los capítulos al español**, en un estilo natural y con los nombres exactos del glosario.
 
-Capturas: pendientes
+Capturas: pendientes.
 
 ## Qué hace
 
