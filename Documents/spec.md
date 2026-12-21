@@ -8,7 +8,7 @@
 - **Tests:** Vitest. Más adelante, Playwright para los flujos de la interfaz.
 - **Calidad:** ESLint, Prettier y GitHub Actions (lint, typecheck y test en cada push).
 - **Arranque:** un `.bat` en la raíz. Sin instalador por ahora.
-- **IA:** API de Google Gemini, modelo por defecto `gemini-4-hydrogen` (seleccionable).
+- **IA:** API de Google Gemini. Modelo, modelo de respaldo y nivel de razonamiento se eligen por tarea (extracción con su resumen de lote, y traducción). Recomendado: `gemini-helium` en las dos (razonamiento `medium` para extraer, `low` para traducir) con `gemini-4-hydrogen` de respaldo. Si el modelo principal falla, se prueba una vez el de respaldo.
 
 ### 1.1 Estructura
 
@@ -118,11 +118,11 @@ extraer tramo N → revisar en pantalla → aprobar / editar / fusionar / descar
 - **Traducir:** elegir un capítulo, un rango o un lote cerrado; muestra qué capítulos ya están traducidos, el progreso, los tokens y el costo; se puede pausar.
 - **Exportar:** glosario de un lote o "hasta el capítulo X", en JSON y Markdown.
 
-## 6. Costo estimado de `gemini-4-hydrogen`
+## 6. Costo estimado
 
-- Tarifa estándar: USD 1,50 por millón de tokens de entrada y USD 7,50 por millón de salida (la salida incluye los tokens de razonamiento). La tarifa Batch/Flex cuesta la mitad.
+- Tarifa estándar de `gemini-helium` y `gemini-4-hydrogen`: USD 1,50 por millón de tokens de entrada y USD 7,50 por millón de salida (la salida incluye los tokens de razonamiento). La tarifa Batch/Flex cuesta la mitad. Cada llamada se cotiza con la tarifa del modelo usado; un modelo sin precio conocido registra los tokens sin costo.
 - La novela completa ronda los 7 a 10 millones de tokens de entrada, más la salida de unas 255 llamadas.
-- **Estimación: del orden de USD 20 a 35.** Se mide el costo real con el lote 1 (fase F2/F3).
+- **Estimación de la extracción: del orden de USD 20 a 35.** Medido con el lote 1: USD 0,585 (unos USD 30 para la novela entera). La traducción se estima en USD 0,08 a 0,10 por capítulo, a medir.
 
 ## 7. Fases
 
