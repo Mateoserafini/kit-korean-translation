@@ -8,6 +8,8 @@ export interface Totals {
   outputTokens: number;
   /** Runs of models without a known price count in the tokens but not here. */
   costUsd: number;
+  /** Runs without `costUsd` (unknown model price): the cost above is incomplete when this is above 0. */
+  unpricedRuns: number;
 }
 
 /** What the Bucle screen needs: loop state plus derived progress, tokens and cost for the footer (spec §5). */

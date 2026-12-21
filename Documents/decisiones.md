@@ -7,6 +7,7 @@
 - **Recomendado:** extracción `gemini-helium` + `medium`, respaldo `gemini-4-hydrogen`; traducción `gemini-helium` + `low`, respaldo `gemini-4-hydrogen`. Para probar barato en traducción: `gemini-3.5-flash-lite` + `minimal`.
 - **Respaldo automático:** si la llamada al modelo principal falla (error HTTP tras los reintentos, `finishReason` distinto de `STOP` o JSON inválido), se prueba una vez con el de respaldo. Las dos llamadas quedan en `runs/` con su modelo y su costo.
 - **Costo por modelo:** cada run se cotiza con la tarifa del modelo usado y la fecha (`gemini-3.8-flash` cambia de precio el 2027-01-01). Un modelo sin precio conocido guarda los tokens sin costo; nunca se le aplica la tarifa de otro. Por eso dos tests que usaban un modelo ficticio (`test-model`) ahora usan `gemini-4-hydrogen` para esperar un costo.
+- **Ajustes:** la sección "Modelos" reemplaza el campo de texto único de modelo (se quitó `withModel` y su test). Los pies de Bucle y Traducir muestran el modelo usado y marcan "sin precio" las llamadas de modelos sin tarifa conocida (`unpricedRuns`), en vez de sumar USD 0.
 - **Lista de modelos de la cuenta:** `GET /v1beta/models`, filtrada a los que soportan `generateContent`.
 - **Sin confirmar:** si Helium acepta `responseSchema` en `generateContent`; se valida con la primera llamada real (si falla, no se guarda nada y entra el respaldo).
 

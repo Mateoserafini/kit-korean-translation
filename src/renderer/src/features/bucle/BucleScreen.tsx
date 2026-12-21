@@ -11,10 +11,11 @@ import {
   batchProgressPercent,
   buildEdits,
   chunkSummary,
+  costLine,
   draftFromCandidate,
   formatTokens,
-  formatUsd,
   isEditableTarget,
+  modelLine,
   moveSelection,
   reconcileSelection,
   reviewedSummary,
@@ -415,12 +416,15 @@ function Footer({
       {reviewing ? <span className="text-muted-foreground">{reviewedSummary(status)}</span> : null}
       <span className="tabular-nums">
         Tramo: {formatTokens(chunk.inputTokens)} tokens de entrada,{' '}
-        {formatTokens(chunk.outputTokens)} de salida, {formatUsd(chunk.costUsd)}
+        {formatTokens(chunk.outputTokens)} de salida, {costLine(chunk)}
       </span>
       <span className="tabular-nums">
         Total: {formatTokens(total.inputTokens)} tokens de entrada,{' '}
-        {formatTokens(total.outputTokens)} de salida, {formatUsd(total.costUsd)}
+        {formatTokens(total.outputTokens)} de salida, {costLine(total)}
       </span>
+      {modelLine(status.model) ? (
+        <span className="text-muted-foreground">{modelLine(status.model)}</span>
+      ) : null}
       {status.preExtracting ? (
         <span className="text-muted-foreground">Pre-extrayendo…</span>
       ) : status.state?.preExtracted ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isResetConfirmed, parseModel, withModel } from './model';
+import { isResetConfirmed, parseModel } from './model';
 
 describe('parseModel', () => {
   it('trims a valid model name', () => {
@@ -10,16 +10,6 @@ describe('parseModel', () => {
     expect(parseModel('a b')).toEqual({
       ok: false,
       message: 'El modelo no puede contener espacios.',
-    });
-  });
-});
-
-describe('withModel', () => {
-  it('only changes the model', () => {
-    expect(withModel({ model: 'a', chunkSize: 5, batchSize: 25 }, 'b')).toEqual({
-      model: 'b',
-      chunkSize: 5,
-      batchSize: 25,
     });
   });
 });

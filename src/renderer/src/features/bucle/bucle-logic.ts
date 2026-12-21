@@ -104,6 +104,18 @@ const integer = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 export const formatUsd = (value: number): string => `USD ${usd.format(value)}`;
 export const formatTokens = (value: number): string => integer.format(value);
 
+/** Cost of a set of runs; runs of models without a known price are counted, never shown as USD 0. */
+export function costLine(totals: { costUsd: number; unpricedRuns: number }): string {
+  const { costUsd, unpricedRuns } = totals;
+  if (unpricedRuns === 0) return formatUsd(costUsd);
+  const runs = `${unpricedRuns} ${unpricedRuns === 1 ? 'llamada' : 'llamadas'} sin precio`;
+  return costUsd === 0 ? `sin estimar (${runs})` : `${formatUsd(costUsd)} + ${runs}`;
+}
+
+/** Model of the last run for the footer; null before any run. */
+export const modelLine = (model: string | null | undefined): string | null =>
+  model ? `Modelo: ${model}` : null;
+
 export function chunkSummary(status: ReviewStatus): string {
   const { state, chunk } = status;
   if (!state) return '';

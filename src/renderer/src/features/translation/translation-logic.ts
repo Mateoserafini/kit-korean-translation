@@ -3,9 +3,9 @@ import type {
   TranslationRunnerState,
   TranslationSkipReason,
 } from '../../../../preload/api';
-import { formatTokens, formatUsd } from '../bucle/bucle-logic';
+import { costLine, formatTokens, formatUsd, modelLine } from '../bucle/bucle-logic';
 
-export { formatTokens, formatUsd };
+export { costLine, formatTokens, formatUsd, modelLine };
 
 export type ScopeInput =
   | { mode: 'chapter'; chapter: string }

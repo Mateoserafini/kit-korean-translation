@@ -107,14 +107,15 @@ export interface ReviewEngine {
 
 const sameChunk = (a: ChunkRef, b: ChunkRef) => a.batchId === b.batchId && a.chunkId === b.chunkId;
 const keyOf = (r: ChunkRef) => `${r.batchId}:${r.chunkId}`;
-const zero = (): Totals => ({ inputTokens: 0, outputTokens: 0, costUsd: 0 });
+const zero = (): Totals => ({ inputTokens: 0, outputTokens: 0, costUsd: 0, unpricedRuns: 0 });
 
 function sum(runs: readonly RunLog[]): Totals {
   const t = zero();
   for (const r of runs) {
     t.inputTokens += r.inputTokens;
     t.outputTokens += r.outputTokens;
-    t.costUsd += r.costUsd ?? 0; // runs of models without a known price add tokens but no cost
+    if (r.costUsd === undefined) t.unpricedRuns += 1;
+    else t.costUsd += r.costUsd; // runs of models without a known price add tokens but no cost
   }
   return t;
 }

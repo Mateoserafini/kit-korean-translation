@@ -8,7 +8,9 @@ import {
   classificationLabel,
   draftFromCandidate,
   formatTokens,
+  costLine,
   formatUsd,
+  modelLine,
   isEditableTarget,
   moveSelection,
   reconcileSelection,
@@ -59,7 +61,7 @@ function entity(over: Partial<Entity> = {}): Entity {
 }
 
 function status(over: Partial<ReviewStatus> = {}): ReviewStatus {
-  const zero = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  const zero = { inputTokens: 0, outputTokens: 0, costUsd: 0, unpricedRuns: 0 };
   return {
     state: {
       batchId: 3,
@@ -202,6 +204,34 @@ describe('formatting', () => {
     expect(typeLabel('skill')).toBe('habilidad');
     expect(typeLabel('place')).toBe('lugar');
     expect(typeLabel('term')).toBe('término');
+  });
+});
+
+describe('costLine', () => {
+  const t = (costUsd: number, unpricedRuns: number) => ({
+    inputTokens: 1,
+    outputTokens: 1,
+    costUsd,
+    unpricedRuns,
+  });
+  it('is the plain amount when every run has a price', () => {
+    expect(costLine(t(0.85, 0))).toBe('USD 0,85');
+    expect(costLine(t(0, 0))).toBe('USD 0,00');
+  });
+  it('adds the runs without a price to the partial amount', () => {
+    expect(costLine(t(0.85, 3))).toBe('USD 0,85 + 3 llamadas sin precio');
+    expect(costLine(t(0.85, 1))).toBe('USD 0,85 + 1 llamada sin precio');
+  });
+  it('says "sin estimar" instead of USD 0 when nothing could be priced', () => {
+    expect(costLine(t(0, 2))).toBe('sin estimar (2 llamadas sin precio)');
+  });
+});
+
+describe('modelLine', () => {
+  it('names the model of the last run, nothing before any run', () => {
+    expect(modelLine('gemini-helium')).toBe('Modelo: gemini-helium');
+    expect(modelLine(null)).toBeNull();
+    expect(modelLine(undefined)).toBeNull();
   });
 });
 

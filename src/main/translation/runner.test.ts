@@ -492,5 +492,22 @@ describe('task models', () => {
     const total = (await runner.status()).totals.total;
     expect(total).toMatchObject({ inputTokens: 100, outputTokens: 50 });
     expect(total.costUsd).toBeCloseTo((100 * 1.5 + 50 * 7.5) / 1_000_000);
+    expect(total.unpricedRuns).toBe(0);
+  });
+
+  it('counts the runs of a model without a known price instead of costing them', async () => {
+    await writeProjectConfig(novel, {
+      model: 'test-model',
+      chunkSize: 1,
+      batchSize: 2,
+      models: { translation: { model: 'test-model' } },
+      translation: { spanishTitle: 'Novela ES', outputDir: 'TRANSLATED_ES' },
+    });
+    reply = async (_r, chapter) => ok('c', `A${chapter}`, 100, 50);
+    await runner.start([1]);
+    await runner.whenIdle();
+    const { totals } = await runner.status();
+    expect(totals.total).toMatchObject({ costUsd: 0, unpricedRuns: 1 });
+    expect(totals.lastChapter).toMatchObject({ costUsd: 0, unpricedRuns: 1 });
   });
 });

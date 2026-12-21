@@ -14,9 +14,10 @@ import { ChapterTable, BatchTable } from './ChapterTable';
 import { ChapterPreview } from './ChapterPreview';
 import {
   batchSummaries,
+  costLine,
   countScope,
   formatTokens,
-  formatUsd,
+  modelLine,
   progressOf,
   rangeLabel,
   resolveScope,
@@ -472,13 +473,16 @@ function TranslateForm({
           </div>
           <p className="text-muted-foreground text-xs tabular-nums">
             Total: {formatTokens(totals.total.inputTokens)} tokens de entrada,{' '}
-            {formatTokens(totals.total.outputTokens)} de salida, {formatUsd(totals.total.costUsd)}
+            {formatTokens(totals.total.outputTokens)} de salida, {costLine(totals.total)}
           </p>
+          {modelLine(status.model) ? (
+            <p className="text-muted-foreground text-xs">{modelLine(status.model)}</p>
+          ) : null}
           {totals.lastChapter ? (
             <p className="text-muted-foreground text-xs tabular-nums">
               Último capítulo: {formatTokens(totals.lastChapter.inputTokens)} tokens de entrada,{' '}
               {formatTokens(totals.lastChapter.outputTokens)} de salida,{' '}
-              {formatUsd(totals.lastChapter.costUsd)}
+              {costLine(totals.lastChapter)}
             </p>
           ) : null}
         </section>

@@ -435,6 +435,7 @@ describe('totals', () => {
       inputTokens: 1000,
       outputTokens: 200,
       costUsd: costUsd({ inputTokens: 1000, outputTokens: 200 }),
+      unpricedRuns: 0,
     };
     let s = await e.status();
     expect(s.totals.chunk).toEqual(one);
@@ -442,6 +443,7 @@ describe('totals', () => {
       inputTokens: 2000,
       outputTokens: 400,
       costUsd: one.costUsd * 2,
+      unpricedRuns: 0,
     });
     expect(s).toMatchObject({
       chunk: { fromChapter: 1, toChapter: 2 },
@@ -725,6 +727,7 @@ describe('changes made outside the app', () => {
       inputTokens: 0,
       outputTokens: 0,
       costUsd: 0,
+      unpricedRuns: 0,
     });
     const started = await e.start();
     expect(started.state).toMatchObject({
@@ -910,6 +913,8 @@ describe('task models', () => {
     const t = (await e.status()).totals.total;
     expect(t.inputTokens).toBeGreaterThan(0);
     expect(t.costUsd).toBe(0);
+    expect(t.unpricedRuns).toBe((await listRuns(dir)).length);
+    expect(t.unpricedRuns).toBeGreaterThan(0);
     expect((await listRuns(dir))[0]).not.toHaveProperty('costUsd');
   });
 });

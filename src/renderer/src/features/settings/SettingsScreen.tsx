@@ -6,7 +6,8 @@ import { ScreenHeader } from '@renderer/components/ScreenHeader';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
 import { errorMessage } from '@renderer/lib/errors';
-import { isResetConfirmed, parseModel, RESET_WORD, withModel } from './model';
+import { isResetConfirmed, RESET_WORD } from './model';
+import { ModelsSection } from './ModelsSection';
 
 export function SettingsScreen() {
   const { novel } = useNovel();
@@ -188,65 +189,9 @@ function ConfigForm({
   config: ProjectConfig;
   onSaved(config: ProjectConfig): void;
 }) {
-  const [model, setModel] = useState(config.model);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const parsed = parseModel(model);
-  const dirty = model.trim() !== config.model;
-
-  async function save() {
-    if (!parsed.ok) return;
-    setBusy(true);
-    setError(null);
-    setDone(false);
-    try {
-      onSaved(await window.api.project.setConfig(novelPath, withModel(config, parsed.model)));
-      setDone(true);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <>
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <label htmlFor="model" className="text-muted-foreground text-xs">
-          Modelo de Gemini (por defecto gemini-4-hydrogen)
-        </label>
-        <Input
-          id="model"
-          value={model}
-          aria-invalid={!parsed.ok}
-          aria-describedby="model-help"
-          onChange={(e) => {
-            setModel(e.target.value);
-            setDone(false);
-          }}
-        />
-        <p id="model-help" className={parsed.ok ? 'sr-only' : 'text-destructive text-xs'}>
-          {parsed.ok ? 'Modelo válido.' : parsed.message}
-        </p>
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy || !parsed.ok || !dirty}>
-            Guardar modelo
-          </Button>
-          {done ? (
-            <span role="status" className="text-status-match text-xs">
-              Guardado
-            </span>
-          ) : null}
-        </div>
-      </form>
-      {error ? <ErrorNotice title="No se pudo guardar el modelo" message={error} /> : null}
+      <ModelsSection novelPath={novelPath} config={config} onSaved={onSaved} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Tramo</dt>
         <dd>{config.chunkSize} capítulos por llamada</dd>
@@ -372,12 +317,9 @@ function NovelSectionDisabled() {
       <h2 id="novel-title" className="text-base font-semibold">
         Novela
       </h2>
-      <label htmlFor="model-off" className="text-muted-foreground text-xs">
-        Modelo de Gemini
-      </label>
-      <Input id="model-off" value="gemini-4-hydrogen" disabled readOnly />
       <p className="text-muted-foreground text-xs">
-        El modelo se guarda por novela. Selecciona una novela en «Novelas» para cambiarlo.
+        Los modelos de extracción y de traducción se eligen por novela. Selecciona una novela en
+        «Novelas» para cambiarlos.
       </p>
     </section>
   );
