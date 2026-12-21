@@ -1,5 +1,12 @@
 # Decisiones
 
+## 2026-12-21: Sesión 7, Ajustes se colgaba
+
+- **Causa:** en `ModelsSection.tsx`, el componente local `Select` se renderizaba a sí mismo (`<Select>` en vez de `<select>`), así que al abrir Ajustes el renderer entraba en un bucle infinito y la pantalla quedaba en "Comprobando…" hasta colgarse. Entró con la sección Modelos (`e7a3f12`/`070bec3`). Ahora `Select` vive en `components/ui/select.tsx` y renderiza un `<select>` nativo, con un test que lo renderiza.
+- **Diagnóstico sin ventana:** el proceso principal escribe `%APPDATA%/kit-korean-translation/logs/main.log` (arranque, errores no atrapados, fallas de IPC, llamadas de más de 5 s, ventana colgada o caída; nunca el contenido de las llamadas ni la API key; tope de ~1 MB y un archivo anterior).
+- **Ajustes nunca espera para siempre:** si la API key o la configuración no responden en 15 s, muestra el error con "Reintentar".
+- **Sin investigar:** el `EPERM ... rename ...AppData\Local` visto una vez en la terminal de `npm run dev` (posiblemente Vite re-empaquetando dependencias); no hizo falta para explicar el cuelgue.
+
 ## 2026-12-21: Sesión 6, modelos por tarea y Gemini Helium
 
 - **Helium:** `gemini-helium` (lanzado el 2026-12-18, estable) se suma a la app. Mismo precio que Hydrogen (USD 1,50 / 7,50 por millón); por defecto razona en nivel `high`, que se cobra como salida.

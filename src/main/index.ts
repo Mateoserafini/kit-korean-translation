@@ -1,9 +1,15 @@
 import { join } from 'node:path';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { registerEngineIpc } from './engine/ipc';
 import { registerExportIpc } from './export/ipc';
+import { createLogger, instrumentIpc } from './logger';
 import { registerStorageIpc } from './storage/ipc';
 import { registerTranslationIpc } from './translation/ipc';
+
+const logger = createLogger(join(app.getPath('userData'), 'logs'));
+process.on('uncaughtException', (error) => logger.error('uncaughtException', error));
+process.on('unhandledRejection', (reason) => logger.error('unhandledRejection', reason));
+logger.info(`startup v${app.getVersion()} electron ${process.versions.electron}`);
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -21,6 +27,11 @@ function createWindow(): void {
     },
   });
 
+  window.on('unresponsive', () => logger.error('window unresponsive'));
+  window.webContents.on('render-process-gone', (_event, details) =>
+    logger.error(`render-process-gone: ${details.reason} (exit ${details.exitCode})`),
+  );
+
   if (process.env.ELECTRON_RENDERER_URL) {
     void window.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
@@ -29,6 +40,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  instrumentIpc(ipcMain, logger);
   registerStorageIpc();
   registerTranslationIpc(registerEngineIpc());
   registerExportIpc();

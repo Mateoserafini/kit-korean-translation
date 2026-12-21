@@ -3,6 +3,7 @@ import type { AvailableModel, ModelTask, ProjectConfig, ThinkingLevel } from '@c
 import { ErrorNotice } from '@renderer/components/ErrorNotice';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
+import { Select } from '@renderer/components/ui/select';
 import { errorMessage } from '@renderer/lib/errors';
 import {
   MODEL_OTHER,
@@ -18,15 +19,6 @@ import {
   withTaskModel,
   type TaskFormState,
 } from './models-logic';
-
-function Select(props: React.ComponentProps<'select'>) {
-  return (
-    <Select
-      className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-2 text-sm outline-none focus-visible:ring-2"
-      {...props}
-    />
-  );
-}
 
 const TASKS: { task: ModelTask; title: string }[] = [
   { task: 'extraction', title: 'Extracción (y resumen de lote)' },

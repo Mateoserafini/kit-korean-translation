@@ -6,6 +6,7 @@ import { ScreenHeader } from '@renderer/components/ScreenHeader';
 import { Button } from '@renderer/components/ui/button';
 import { Input } from '@renderer/components/ui/input';
 import { errorMessage } from '@renderer/lib/errors';
+import { withTimeout } from '@renderer/lib/timeout';
 import { isResetConfirmed, RESET_WORD } from './model';
 import { ModelsSection } from './ModelsSection';
 
@@ -39,8 +40,7 @@ function ApiKeySection() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
-    window.api.gemini
-      .hasKey()
+    withTimeout(window.api.gemini.hasKey())
       .then((value) => {
         setHasKey(value);
         setLoadError(null);
@@ -70,7 +70,20 @@ function ApiKeySection() {
       </h2>
       <p role="status" className="text-sm">
         {loadError ? (
-          <span className="text-destructive">No se pudo comprobar la clave: {loadError}</span>
+          <span className="text-destructive">
+            No se pudo comprobar la clave: {loadError}{' '}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLoadError(null);
+                refresh();
+              }}
+            >
+              Reintentar
+            </Button>
+          </span>
         ) : hasKey === null ? (
           <span className="text-muted-foreground">Comprobando…</span>
         ) : hasKey ? (
@@ -133,8 +146,7 @@ function NovelSection({ novelPath, title }: { novelPath: string; title: string }
 
   useEffect(() => {
     let cancelled = false;
-    window.api.project
-      .getConfig(novelPath)
+    withTimeout(window.api.project.getConfig(novelPath))
       .then((config) => {
         if (!cancelled) setLoaded({ status: 'ready', config });
       })
