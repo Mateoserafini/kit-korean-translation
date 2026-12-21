@@ -427,6 +427,8 @@ describe('pre-extraction', () => {
 describe('totals', () => {
   it('reports tokens and cost for the current chunk and in total', async () => {
     const e = await setup();
+    // a model with a known price: costs are never estimated for unknown ones
+    await writeProjectConfig(dir, { model: 'gemini-4-hydrogen', chunkSize: 2, batchSize: 6 });
     await e.start();
     await e.whenIdle();
     const one = {
@@ -800,5 +802,114 @@ describe('isBusy', () => {
     gate.release();
     await draft;
     expect(e.isBusy()).toBe(false);
+  });
+});
+
+describe('task models', () => {
+  const seen: { model: string; thinkingLevel?: string; summary: boolean }[] = [];
+  const models = {
+    extraction: { model: 'gemini-helium', fallback: 'gemini-4-hydrogen', thinkingLevel: 'medium' },
+  } as const;
+
+  beforeEach(() => {
+    seen.length = 0;
+  });
+
+  async function setupWith(config: object): Promise<ReviewEngine> {
+    const e = await setup();
+    await writeProjectConfig(dir, { model: 'test-model', chunkSize: 2, batchSize: 6, ...config });
+    return e;
+  }
+  const record = (r: GenerateRequest<unknown>, ch: number[]) =>
+    seen.push({
+      model: r.model,
+      ...(r.thinkingLevel && { thinkingLevel: r.thinkingLevel }),
+      summary: ch.length === 0,
+    });
+
+  it('extracts with the extraction model and thinking level', async () => {
+    handler = (r, ch) => (record(r, ch), empty);
+    const e = await setupWith({ models });
+    await e.start();
+    await e.whenIdle();
+    expect(seen.length).toBeGreaterThan(0);
+    for (const s of seen)
+      expect(s).toMatchObject({ model: 'gemini-helium', thinkingLevel: 'medium' });
+    expect((await listRuns(dir))[0]).toMatchObject({ model: 'gemini-helium' });
+    expect((await e.status()).model).toBe('gemini-helium');
+  });
+
+  it('drafts the batch summary with the extraction model', async () => {
+    handler = (r, ch) => (record(r, ch), ch.length === 0 ? { summary: 'R.' } : empty);
+    const e = await setupWith({ models });
+    await e.start();
+    await e.whenIdle();
+    for (let i = 0; i < 2; i++) {
+      await e.next();
+      await e.whenIdle();
+    }
+    seen.length = 0;
+    await e.summaryDraft();
+    expect(seen).toEqual([{ model: 'gemini-helium', thinkingLevel: 'medium', summary: true }]);
+  });
+
+  it('for a legacy project.json uses the single model with the recommended level when supported', async () => {
+    handler = (r, ch) => (record(r, ch), empty);
+    const e = await setupWith({ model: 'gemini-4-hydrogen' });
+    await e.start();
+    await e.whenIdle();
+    expect(seen[0]).toMatchObject({ model: 'gemini-4-hydrogen', thinkingLevel: 'medium' });
+  });
+
+  it('runs the fallback when the primary fails and logs both runs with their own model', async () => {
+    handler = (r, ch) => {
+      record(r, ch);
+      if (r.model === 'gemini-helium') throw new Error('HTTP 503');
+      return empty;
+    };
+    const e = await setupWith({ models });
+    await e.start();
+    await e.whenIdle();
+    const first = (await listRuns(dir)).filter((r) => r.chunk.chunkId === 1);
+    expect(first.map((r) => [r.model, r.error === undefined])).toEqual([
+      ['gemini-helium', false],
+      ['gemini-4-hydrogen', true],
+    ]);
+    expect(first.map((r) => r.id)).toEqual([...new Set(first.map((r) => r.id))]);
+    expect(await state(e)).toMatchObject({ phase: 'reviewing' });
+    expect((await e.status()).model).toBe('gemini-4-hydrogen');
+  });
+
+  it('does not run the fallback when the primary succeeds', async () => {
+    handler = (r, ch) => (record(r, ch), empty);
+    const e = await setupWith({ models });
+    await e.start();
+    await e.whenIdle();
+    expect(seen.every((s) => s.model === 'gemini-helium')).toBe(true);
+  });
+
+  it('goes to error when primary and fallback both fail', async () => {
+    handler = () => {
+      throw new Error('HTTP 503');
+    };
+    const e = await setupWith({ models });
+    await e.start();
+    await e.whenIdle();
+    expect(await state(e)).toMatchObject({ phase: 'error', error: 'HTTP 503' });
+    expect((await listRuns(dir)).map((r) => r.model)).toEqual([
+      'gemini-helium',
+      'gemini-4-hydrogen',
+    ]);
+  });
+
+  it('keeps the tokens of a run with an unknown model and skips its cost in the totals', async () => {
+    handler = () => empty;
+    const e = await setup(); // model 'test-model' is not in the catalog
+    await e.start();
+    await e.whenIdle();
+    const t = (await e.status()).totals.total;
+    expect(t.inputTokens).toBeGreaterThan(0);
+    expect(t.costUsd).toBe(0);
+    expect((await listRuns(dir))[0]).not.toHaveProperty('costUsd');
   });
 });

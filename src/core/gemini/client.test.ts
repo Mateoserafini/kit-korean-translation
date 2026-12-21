@@ -76,7 +76,7 @@ describe('callGemini', () => {
     expect(init.headers['x-goog-api-key']).toBe(KEY);
     expect(url).not.toContain(KEY);
     expect(init.body).not.toContain(KEY);
-    const body = JSON.parse(init.body);
+    const body = JSON.parse(init.body!);
     expect(body.contents[0].parts[0].text).toBe('hi');
     expect(body.systemInstruction.parts[0].text).toBe('sys');
     expect(body.generationConfig).toEqual({
@@ -89,7 +89,7 @@ describe('callGemini', () => {
   it('honors a custom maxOutputTokens and omits systemInstruction when absent', async () => {
     const { deps, calls } = setup([res(200, okBody('{"a":"x"}'))]);
     await callGemini({ ...req, systemInstruction: undefined, maxOutputTokens: 1234 }, deps);
-    const body = JSON.parse(calls[0]!.init.body);
+    const body = JSON.parse(calls[0]!.init.body!);
     expect(body.generationConfig.maxOutputTokens).toBe(1234);
     expect('systemInstruction' in body).toBe(false);
   });

@@ -9,8 +9,10 @@ import {
   parseKoreanArc,
   parseSpanishFileName,
   pickStyleExamples,
+  runWithFallback,
   seedArcTitles,
   tailOf,
+  taskModel,
   translationFileName,
   translationHeader,
   TranslationConfig,
@@ -85,7 +87,7 @@ function sum(runs: readonly RunLog[]): Totals {
   for (const r of runs) {
     t.inputTokens += r.inputTokens;
     t.outputTokens += r.outputTokens;
-    t.costUsd += r.costUsd;
+    t.costUsd += r.costUsd ?? 0; // runs of models without a known price add tokens but no cost
   }
   return t;
 }
@@ -188,6 +190,7 @@ export function createTranslationRunner(deps: TranslationDeps): TranslationRunne
     const last = runs[runs.length - 1];
     return {
       config,
+      model: last?.model ?? null,
       chapters: plan.batches.flatMap((b) =>
         b.chunks.flatMap((c) =>
           c.chapters.map((p) => {
@@ -313,32 +316,34 @@ export function createTranslationRunner(deps: TranslationDeps): TranslationRunne
       examples: pickStyleExamples(samples, chapter),
     });
 
-    const startedAt = new Date(now()).toISOString();
-    const t0 = now();
-    let result: GeminiResult<TranslationResult>;
-    try {
-      result = await generate({
-        model: config.model,
-        systemInstruction: prompt.systemInstruction,
-        prompt: prompt.userContent,
-        responseSchema: translationResponseSchema,
-        zodSchema: TranslationResult,
-      } satisfies GenerateRequest<TranslationResult>);
-    } catch (e) {
-      result = { ok: false, error: errorMessage(e), durationMs: now() - t0 };
+    const outcome = await runWithFallback(
+      taskModel(config, 'translation'),
+      (target) =>
+        generate({
+          ...target,
+          systemInstruction: prompt.systemInstruction,
+          prompt: prompt.userContent,
+          responseSchema: translationResponseSchema,
+          zodSchema: TranslationResult,
+        } satisfies GenerateRequest<TranslationResult>),
+      now,
+    );
+    // every call made (primary and fallback) is a run of its own, with the model that was used
+    for (const a of outcome.attempts) {
+      const stored = await deps.recordRun(a.result, {
+        chunk: {
+          batchId: where.batch.id,
+          chunkId: where.chunk.id,
+          fromChapter: chapter,
+          toChapter: chapter,
+        },
+        model: a.model,
+        startedAt: a.startedAt,
+        kind: 'translation',
+      });
+      (runs ??= []).push(stored);
     }
-    const stored = await deps.recordRun(result, {
-      chunk: {
-        batchId: where.batch.id,
-        chunkId: where.chunk.id,
-        fromChapter: chapter,
-        toChapter: chapter,
-      },
-      model: config.model,
-      startedAt,
-      kind: 'translation',
-    });
-    (runs ??= []).push(stored);
+    const { result } = outcome;
     if (!result.ok) throw new Error(result.error);
 
     // the app's arc title wins over the model's

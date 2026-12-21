@@ -6,6 +6,7 @@ export type LoopState = ReviewState & { phase: ReviewPhase; reviewedCount: numbe
 export interface Totals {
   inputTokens: number;
   outputTokens: number;
+  /** Runs of models without a known price count in the tokens but not here. */
   costUsd: number;
 }
 
@@ -22,6 +23,8 @@ export interface ReviewStatus {
   pendingCount: number;
   /** The next chunk is being extracted in the background. */
   preExtracting: boolean;
+  /** Model of the last extraction or summary run (the fallback's when it had to step in); null before any run. */
+  model?: string | null;
   totals: { chunk: Totals; total: Totals };
 }
 
@@ -71,6 +74,8 @@ export interface TranslationStatus {
   runner: TranslationRunnerState;
   /** Tokens and cost of the `translation` runs; `lastChapter` is the most recent translated chapter's. */
   totals: { total: Totals; lastChapter: Totals | null };
+  /** Model of the last translation run (the fallback's when it had to step in); null before any run. */
+  model?: string | null;
 }
 
 export interface TranslationStartResult {

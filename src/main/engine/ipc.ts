@@ -111,6 +111,7 @@ export function registerEngineIpc(): {
   ipcMain.handle('gemini:saveKey', (_event, key: unknown) =>
     keyStore.saveApiKey(z.string().min(1).parse(key)),
   );
+  ipcMain.handle('gemini:listModels', () => client.listModels());
   ipcMain.handle('gemini:clearKey', () => keyStore.clearApiKey());
 
   return {

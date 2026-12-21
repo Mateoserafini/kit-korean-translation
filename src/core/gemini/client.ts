@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 import type { TokenUsage } from '../cost';
+import { supportsThinkingLevel } from '../models';
+import type { ThinkingLevel } from '../schemas';
 
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const DEFAULT_MAX_OUTPUT_TOKENS = 65536;
@@ -16,7 +18,7 @@ export interface FetchResponse {
 }
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+  init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal },
 ) => Promise<FetchResponse>;
 
 export interface GeminiDeps {
@@ -35,6 +37,8 @@ export interface GeminiRequest<T> {
   responseSchema: unknown;
   zodSchema: z.ZodType<T>;
   maxOutputTokens?: number;
+  /** Sent as `thinkingConfig.thinkingLevel`; left out when the catalog says the model lacks that level. */
+  thinkingLevel?: ThinkingLevel;
 }
 
 export type GeminiResult<T> =
@@ -107,6 +111,10 @@ export async function callGemini<T>(
       responseMimeType: 'application/json',
       responseSchema: req.responseSchema,
       maxOutputTokens: req.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+      ...(req.thinkingLevel &&
+        supportsThinkingLevel(req.model, req.thinkingLevel) && {
+          thinkingConfig: { thinkingLevel: req.thinkingLevel },
+        }),
     },
   });
   const url = `${GEMINI_BASE_URL}/${encodeURIComponent(req.model)}:generateContent`;

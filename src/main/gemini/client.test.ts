@@ -43,3 +43,47 @@ describe('createGeminiClient', () => {
     expect(r).toMatchObject({ ok: false });
   });
 });
+
+describe('createGeminiClient.listModels', () => {
+  const page = {
+    models: [
+      { name: 'models/gemini-helium', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/embed', supportedGenerationMethods: ['embedContent'] },
+    ],
+  };
+
+  it('loads the key and lists models with the key only in the header', async () => {
+    let seen: { url: string; init: Parameters<FetchLike>[1] } | undefined;
+    const fetch: FetchLike = async (url, init) => {
+      seen = { url, init };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify(page),
+      };
+    };
+    const c = createGeminiClient({ loadApiKey: async () => 'SECRET', fetch });
+    const r = await c.listModels();
+    expect(r.ok && r.models.map((m) => m.id)).toEqual(['gemini-helium']);
+    expect(seen?.init.headers['x-goog-api-key']).toBe('SECRET');
+    expect(seen?.url).not.toContain('SECRET');
+  });
+
+  it('asks for the key in Spanish when there is none', async () => {
+    const c = createGeminiClient({ loadApiKey: async () => null });
+    expect(await c.listModels()).toEqual({
+      ok: false,
+      error: 'Falta la API key: guárdala en Ajustes para consultar los modelos.',
+    });
+  });
+
+  it('returns an error result when loading the key throws', async () => {
+    const c = createGeminiClient({
+      loadApiKey: async () => {
+        throw new Error('Secure storage is not available on this system');
+      },
+    });
+    expect(await c.listModels()).toMatchObject({ ok: false });
+  });
+});

@@ -248,6 +248,9 @@ describe('failures and logs', () => {
   });
 
   it('logs every call with cost and totals, without mixing them into the review totals', async () => {
+    // a model with a known price: costs are never estimated for unknown ones
+    await writeProjectConfig(novel, { model: 'gemini-4-hydrogen', chunkSize: 1, batchSize: 2 });
+    await runner.setConfig({ spanishTitle: 'Novela ES' });
     reply = async (_r, chapter) => ok('c', 'A', chapter === 1 ? 1000 : 2000, 500);
     await runner.start([1, 3]);
     await runner.whenIdle();
@@ -426,5 +429,68 @@ describe('after a project reset', () => {
     expect(status.totals.total.costUsd).toBe(0);
     // settings survive the reset (decisiones.md, sesión 5): the title stays
     expect(status.config.spanishTitle).toBe('Novela ES');
+  });
+});
+
+describe('task models', () => {
+  const models = {
+    translation: { model: 'gemini-helium', fallback: 'gemini-4-hydrogen', thinkingLevel: 'low' },
+  } as const;
+  const used: { model: string; thinkingLevel?: string | undefined }[] = [];
+
+  beforeEach(async () => {
+    used.length = 0;
+    await writeProjectConfig(novel, { model: 'test-model', chunkSize: 1, batchSize: 2, models });
+    await runner.setConfig({ spanishTitle: 'Novela ES' });
+  });
+
+  it('translates with the translation model and thinking level and exposes it in the status', async () => {
+    reply = async (req, chapter) => {
+      used.push({ model: req.model, thinkingLevel: req.thinkingLevel });
+      return ok('c', `A${chapter}`);
+    };
+    await runner.start([1]);
+    await runner.whenIdle();
+    expect(used).toEqual([{ model: 'gemini-helium', thinkingLevel: 'low' }]);
+    expect((await runner.status()).model).toBe('gemini-helium');
+    expect((await listRuns(novel))[0]).toMatchObject({
+      model: 'gemini-helium',
+      kind: 'translation',
+    });
+  });
+
+  it('falls back when the primary fails, logging both runs with their own model', async () => {
+    reply = async (req, chapter) => {
+      used.push({ model: req.model });
+      if (req.model === 'gemini-helium') return { ok: false, error: 'HTTP 503', durationMs: 1 };
+      return ok('c', `A${chapter}`);
+    };
+    await runner.start([1]);
+    await runner.whenIdle();
+    expect(used.map((u) => u.model)).toEqual(['gemini-helium', 'gemini-4-hydrogen']);
+    const runs = await listRuns(novel);
+    expect(runs.map((r) => [r.model, r.error === undefined])).toEqual([
+      ['gemini-helium', false],
+      ['gemini-4-hydrogen', true],
+    ]);
+    expect((await runner.status()).model).toBe('gemini-4-hydrogen');
+    expect((await runner.status()).runner.done).toEqual([1]);
+  });
+
+  it('fails the chapter when primary and fallback both fail', async () => {
+    reply = async () => ({ ok: false, error: 'HTTP 503', durationMs: 1 });
+    await runner.start([1]);
+    await runner.whenIdle();
+    expect((await runner.status()).runner.failed).toEqual([{ chapter: 1, error: 'HTTP 503' }]);
+    expect(await listRuns(novel)).toHaveLength(2);
+  });
+
+  it('prices the run with the model actually used', async () => {
+    reply = async (_r, chapter) => ok('c', `A${chapter}`, 100, 50);
+    await runner.start([1]);
+    await runner.whenIdle();
+    const total = (await runner.status()).totals.total;
+    expect(total).toMatchObject({ inputTokens: 100, outputTokens: 50 });
+    expect(total.costUsd).toBeCloseTo((100 * 1.5 + 50 * 7.5) / 1_000_000);
   });
 });

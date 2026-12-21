@@ -39,6 +39,7 @@ const api: KitApi = {
     hasKey: () => call('gemini:hasKey'),
     saveKey: (key) => call('gemini:saveKey', key),
     clearKey: () => call('gemini:clearKey'),
+    listModels: () => call('gemini:listModels'),
   },
   review: {
     status: (novelDir) => call('review:status', novelDir),

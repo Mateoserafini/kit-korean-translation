@@ -14,7 +14,9 @@ import {
   mergeCandidate,
   mergeEntities as mergeRegistryEntities,
   remapBatchEntries,
+  runWithFallback,
   scanChunk,
+  taskModel,
   toBatchEntry,
   toRunLog,
   type BatchSnapshot,
@@ -22,10 +24,12 @@ import {
   type ChapterPlan,
   type ChunkRef,
   type EntityRegistry,
+  type FallbackOutcome,
   type PlannedBatch,
   type PlannedChunk,
   type ReviewState,
   type RunLog,
+  type TaskModel,
 } from '@core/index';
 import type { GeminiResult } from '@core/index';
 import type { GenerateRequest } from '../gemini/client';
@@ -110,7 +114,7 @@ function sum(runs: readonly RunLog[]): Totals {
   for (const r of runs) {
     t.inputTokens += r.inputTokens;
     t.outputTokens += r.outputTokens;
-    t.costUsd += r.costUsd;
+    t.costUsd += r.costUsd ?? 0; // runs of models without a known price add tokens but no cost
   }
   return t;
 }
@@ -178,9 +182,12 @@ function reclassify(
   return candidates.map((c) => (c.classification === 'match' ? c : (byId.get(c.id) ?? c)));
 }
 
+/** A request still without model and thinking level: those come from the task's primary or fallback. */
+type TaskRequest<T> = Omit<GenerateRequest<T>, 'model' | 'thinkingLevel'>;
+
 interface Prepared {
-  request: GenerateRequest<ExtractionResult>;
-  model: string;
+  request: TaskRequest<ExtractionResult>;
+  task: TaskModel;
   chunkInfo: RunLog['chunk'];
   chunkChapters: number[];
 }
@@ -229,6 +236,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       chunksInBatch,
       pendingCount: state?.candidates.length ?? 0,
       preExtracting,
+      model: all.at(-1)?.model ?? null,
       totals: {
         chunk: position ? sum(all.filter((r) => sameChunk(r.chunk, position))) : zero(),
         total: sum(all),
@@ -305,11 +313,10 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       chapters,
     });
     return {
-      model: config.model,
+      task: taskModel(config, 'extraction'),
       chunkInfo: { ...ref, fromChapter: chunk.fromChapter, toChapter: chunk.toChapter },
       chunkChapters: chunk.chapters.map((c) => c.number),
       request: {
-        model: config.model,
         systemInstruction: prompt.systemInstruction,
         prompt: prompt.userContent,
         responseSchema: extractionResponseSchema,
@@ -331,14 +338,24 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
     return stored;
   }
 
+  /** Every call made (primary and fallback) is a run of its own, with the model that was used. */
+  async function logAttempts(
+    outcome: FallbackOutcome<unknown>,
+    chunk: RunLog['chunk'],
+  ): Promise<void> {
+    for (const a of outcome.attempts) {
+      await logRun(a.result, { chunk, model: a.model, startedAt: a.startedAt });
+    }
+  }
+
   /** Applies a finished extraction: current chunk, pre-extracted next chunk, or stale (logged only). */
   async function applyExtraction(
     ref: ChunkRef,
     prepared: Prepared,
-    result: GeminiResult<ExtractionResult>,
-    startedAt: string,
+    outcome: FallbackOutcome<ExtractionResult>,
   ): Promise<void> {
-    await logRun(result, { chunk: prepared.chunkInfo, model: prepared.model, startedAt });
+    await logAttempts(outcome, prepared.chunkInfo);
+    const { result } = outcome;
     const s = requireState();
     const isCurrent = sameChunk(s, ref) && s.phase === 'extracting';
     const next = s.phase === 'reviewing' ? nextInBatch(await getPlan(), s) : null;
@@ -377,20 +394,13 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
       await enqueue(() => failCurrent(ref, e instanceof Error ? e.message : String(e)));
       return;
     }
-    const startedAt = new Date(now()).toISOString();
-    const t0 = now();
-    let result: GeminiResult<ExtractionResult>;
+    const outcome = await runWithFallback(
+      prepared.task,
+      (target) => generate({ ...prepared.request, ...target }),
+      now,
+    );
     try {
-      result = await generate(prepared.request);
-    } catch (e) {
-      result = {
-        ok: false,
-        error: e instanceof Error ? e.message : String(e),
-        durationMs: now() - t0,
-      };
-    }
-    try {
-      await enqueue(() => applyExtraction(ref, prepared, result, startedAt));
+      await enqueue(() => applyExtraction(ref, prepared, outcome));
     } catch (e) {
       await enqueue(() => failCurrent(ref, e instanceof Error ? e.message : String(e)));
     }
@@ -624,7 +634,7 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
     });
     return {
       alreadyClosed: undefined,
-      model: config.model,
+      task: taskModel(config, 'extraction'),
       chunkInfo: {
         batchId: s.batchId,
         chunkId: s.chunkId,
@@ -632,12 +642,11 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
         toChapter: batch.toChapter,
       },
       request: {
-        model: config.model,
         systemInstruction: prompt.systemInstruction,
         prompt: prompt.userContent,
         responseSchema: batchSummaryResponseSchema,
         zodSchema: BatchSummaryResult,
-      } satisfies GenerateRequest<BatchSummaryResult>,
+      } satisfies TaskRequest<BatchSummaryResult>,
     };
   }
 
@@ -740,27 +749,23 @@ export function createReviewEngine(deps: EngineDeps): ReviewEngine {
     async summaryDraft() {
       const prepared = await act(prepareSummary);
       if (prepared.alreadyClosed !== undefined) return prepared.alreadyClosed;
-      const startedAt = new Date(now()).toISOString();
-      const t0 = now();
-      let result: GeminiResult<BatchSummaryResult>;
+      let outcome: FallbackOutcome<BatchSummaryResult>;
       drafting++;
       try {
-        result = await generate(prepared.request);
-      } catch (e) {
-        result = {
-          ok: false,
-          error: e instanceof Error ? e.message : String(e),
-          durationMs: now() - t0,
-        };
+        outcome = await runWithFallback(
+          prepared.task,
+          (target) => generate({ ...prepared.request, ...target }),
+          now,
+        );
       } finally {
         drafting--;
       }
       await enqueue(async () => {
-        await logRun(result, { chunk: prepared.chunkInfo, model: prepared.model, startedAt });
+        await logAttempts(outcome, prepared.chunkInfo);
         notify();
       });
-      if (!result.ok) throw new Error(result.error);
-      return result.data.summary;
+      if (!outcome.result.ok) throw new Error(outcome.result.error);
+      return outcome.result.data.summary;
     },
     closeBatch: (input) => act(() => closeLocked(BatchCloseInput.parse(input))),
     recordRun: (result, info) =>

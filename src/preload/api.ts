@@ -10,6 +10,7 @@ import type {
   EntityStatus,
   ExportScope,
   Glossary,
+  ListModelsResult,
   TranslationConfig,
 } from '@core/index';
 import type {
@@ -75,6 +76,8 @@ export interface KitApi {
     /** The key travels renderer -> main only; it is stored with `safeStorage` and never sent back. */
     saveKey(key: string): Promise<void>;
     clearKey(): Promise<void>;
+    /** Models the stored key can call with `generateContent`; a Spanish error message when there is no key or the call fails. */
+    listModels(): Promise<ListModelsResult>;
   };
   /** Review loop (spec §4). Every action resolves with the new status; changes are also pushed via `onUpdated`. */
   review: {

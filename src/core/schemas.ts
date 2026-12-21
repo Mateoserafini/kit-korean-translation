@@ -25,6 +25,17 @@ const FolderName = z
     { message: 'Must be a plain folder name' },
   );
 
+export const ThinkingLevel = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh']);
+export type ThinkingLevel = z.infer<typeof ThinkingLevel>;
+
+/** Model of one task (extraction or translation): the primary, an optional fallback and the thinking level. */
+export const TaskModel = z.object({
+  model: z.string().min(1),
+  fallback: z.string().min(1).optional(),
+  thinkingLevel: ThinkingLevel.optional(),
+});
+export type TaskModel = z.infer<typeof TaskModel>;
+
 /** Translation settings of a novel (spec §4b). */
 export const TranslationConfig = z.object({
   /** Title used in output file names; inferred from existing translations when absent. */
@@ -38,7 +49,12 @@ export type TranslationConfig = z.infer<typeof TranslationConfig>;
 
 /** project.json. The chapter number always comes from `Chapter - N - ...`, so it is not configurable. */
 export const ProjectConfig = z.object({
+  /** Legacy single model: the model of both tasks until `models` says otherwise. */
   model: z.string().min(1).default(DEFAULT_MODEL),
+  /** Optional so project.json files written before per-task models still parse. */
+  models: z
+    .object({ extraction: TaskModel.optional(), translation: TaskModel.optional() })
+    .optional(),
   chunkSize: z.number().int().positive().default(5),
   batchSize: z.number().int().positive().default(25),
   /** Optional so project.json files written before translation existed still parse. */
@@ -167,7 +183,8 @@ export const RunLog = z.object({
   model: z.string().min(1),
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
-  costUsd: z.number().nonnegative(),
+  /** Absent when the model has no known price: tokens are kept, the cost is never guessed. */
+  costUsd: z.number().nonnegative().optional(),
   finishReason: z.string(),
   error: z.string().optional(),
   /** Optional so older run logs still parse; absent means extraction or summary. */
